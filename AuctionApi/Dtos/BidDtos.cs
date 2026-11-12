@@ -8,7 +8,10 @@ public record BidDto(
     int AuctionId,
     decimal Amount,
     string BidderName,
-    DateTime CreatedAt);
+    DateTime CreatedAt)
+{
+    public IReadOnlyList<LinkDto> Links { get; init; } = [];
+}
 
 /// <summary>Naujo statymo duomenys (POST).</summary>
 public class CreateBidRequest

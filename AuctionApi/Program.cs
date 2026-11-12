@@ -11,7 +11,10 @@ var builder = WebApplication.CreateBuilder(args);
 // Enum reikšmės JSON'e rašomos tekstu ("Diesel"), o ne skaičiumi (1)
 // Validacijos klaidose laukai vadinami taip pat kaip JSON'e ("engineCapacity", ne "EngineCapacity")
 builder.Services.AddControllers(options =>
-        options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider()))
+    {
+        options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider());
+        ValidationResponses.ConfigureMessages(options.ModelBindingMessageProvider);
+    })
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));

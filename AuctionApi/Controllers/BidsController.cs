@@ -1,5 +1,6 @@
 using AuctionApi.Data;
 using AuctionApi.Dtos;
+using AuctionApi.Infrastructure;
 using AuctionApi.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -20,24 +21,58 @@ namespace AuctionApi.Controllers;
 [Route("api/categories/{categoryId:int}/auctions/{auctionId:int}/bids")]
 public class BidsController(AuctionDbContext db) : ApiControllerBase
 {
-    /// <summary>Aukciono statymų sąrašas (didžiausias statymas pirmas).</summary>
+    /// <summary>Aukciono statymų sąrašas (didžiausias statymas pirmas) su puslapiavimu ir filtrais.</summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<IEnumerable<BidDto>>> GetAll(int categoryId, int auctionId)
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<PagedResponse<BidDto>>> GetAll(int categoryId, int auctionId, [FromQuery] BidQuery query)
     {
-        if (await FindAuction(categoryId, auctionId) is null)
+        var auction = await FindAuction(categoryId, auctionId);
+        if (auction is null)
         {
             return AuctionNotFound(categoryId, auctionId);
         }
 
-        var bids = await db.Bids
-            .Where(b => b.AuctionId == auctionId)
+        var bids = db.Bids.Where(b => b.AuctionId == auctionId);
+
+        if (query.MinAmount is not null)
+        {
+            bids = bids.Where(b => b.Amount >= query.MinAmount);
+        }
+
+        if (query.MaxAmount is not null)
+        {
+            bids = bids.Where(b => b.Amount <= query.MaxAmount);
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.BidderName))
+        {
+            var term = query.BidderName.Trim().ToLower();
+            bids = bids.Where(b => b.BidderName.ToLower().Contains(term));
+        }
+
+        var totalCount = await bids.CountAsync();
+
+        var items = await bids
             .OrderByDescending(b => b.Amount)
             .ThenBy(b => b.CreatedAt)
+            .ThenBy(b => b.Id)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
             .ToListAsync();
 
-        return Ok(bids.Select(b => b.ToDto()));
+        var status = auction.GetStatus(DateTime.UtcNow);
+        var createLink = status == AuctionStatus.Active
+            ? new LinkDto("create", ApiLinks.Bids(categoryId, auctionId), "POST")
+            : null;
+
+        return Ok(Paged(
+            items.Select(b => WithLinks(b, categoryId, status)).ToList(),
+            query,
+            totalCount,
+            createLink));
     }
 
     /// <summary>Vienas statymas pagal ID.</summary>
@@ -48,7 +83,9 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
     {
         var bid = await FindBid(categoryId, auctionId, bidId);
 
-        return bid is null ? BidNotFound(auctionId, bidId) : Ok(bid.ToDto());
+        return bid is null
+            ? BidNotFound(auctionId, bidId)
+            : Ok(WithLinks(bid, categoryId, bid.Auction.GetStatus(DateTime.UtcNow)));
     }
 
     /// <summary>Atlieka naują statymą aukcione.</summary>
@@ -100,7 +137,10 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
         db.Bids.Add(bid);
         await db.SaveChangesAsync();
 
-        return CreatedAtAction(nameof(GetById), new { categoryId, auctionId, bidId = bid.Id }, bid.ToDto());
+        return CreatedAtAction(
+            nameof(GetById),
+            new { categoryId, auctionId, bidId = bid.Id },
+            WithLinks(bid, categoryId, status));
     }
 
     /// <summary>Padidina statymo sumą.</summary>
@@ -142,7 +182,7 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
         bid.Amount = amount;
         await db.SaveChangesAsync();
 
-        return Ok(bid.ToDto());
+        return Ok(WithLinks(bid, categoryId, status));
     }
 
     /// <summary>Atšaukia (ištrina) statymą. Galima tik vykstant aukcionui.</summary>
@@ -187,6 +227,9 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
             .Where(b => b.AuctionId == auctionId)
             .OrderByDescending(b => b.Amount)
             .FirstOrDefaultAsync();
+
+    private static BidDto WithLinks(Bid bid, int categoryId, AuctionStatus status) =>
+        bid.ToDto() with { Links = ApiLinks.ForBid(categoryId, bid.AuctionId, bid.Id, status) };
 
     private ObjectResult TooLow(decimal minimum) =>
         Unprocessable("Per mažas statymas", $"Mažiausia galima suma: {Money(minimum)}.");

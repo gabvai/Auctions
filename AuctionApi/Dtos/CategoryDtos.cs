@@ -7,7 +7,11 @@ public record CategoryDto(
     int Id,
     string Name,
     string Description,
-    DateTime CreatedAt);
+    int AuctionCount,
+    DateTime CreatedAt)
+{
+    public IReadOnlyList<LinkDto> Links { get; init; } = [];
+}
 
 /// <summary>Kategorijos duomenys kūrimui (POST) ir atnaujinimui (PUT).</summary>
 public class CategoryRequest

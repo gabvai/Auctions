@@ -1,4 +1,4 @@
-# Greitas visu API metodu patikrinimas (paleisti, kai programa veikia http://localhost:5223).
+﻿# Greitas visu API metodu patikrinimas (paleisti, kai programa veikia http://localhost:5223).
 # Remiasi pradiniais (seed) duomenimis; po testu duomenys grazinami i pradine busena.
 # Paleidimas: powershell -ExecutionPolicy Bypass -File scripts\api-test.ps1
 
@@ -44,7 +44,7 @@ $car = @{
 }
 
 "=== KATEGORIJOS ==="
-$r = Call GET "/api/categories";                       Check "GET    /categories (sarasas)" $r 200 ($r.Json.Count -eq 6)
+$r = Call GET "/api/categories";                       Check "GET    /categories (sarasas)" $r 200 ($r.Json.totalCount -eq 6)
 $r = Call GET "/api/categories/1";                     Check "GET    /categories/1" $r 200 ($r.Json.name -ne $null)
 $r = Call GET "/api/categories/9999";                  Check "GET    /categories/9999 (nera)" $r 404
 $r = Call GET "/api/categories/abc";                   Check "GET    /categories/abc (ne skaicius)" $r 404
@@ -70,7 +70,7 @@ $r = Call PATCH "/api/categories/1" @{ name = "x" };                      Check 
 $r = Call GET "/api/automobiliai";                                        Check "GET    /api/automobiliai (nera kelio)" $r 404
 
 "=== AUKCIONAI ==="
-$r = Call GET "/api/categories/1/auctions";            Check "GET    /categories/1/auctions" $r 200 ($r.Json.Count -eq 2)
+$r = Call GET "/api/categories/1/auctions";            Check "GET    /categories/1/auctions" $r 200 ($r.Json.totalCount -eq 2)
 $r = Call GET "/api/categories/1/auctions/1";          Check "GET    /categories/1/auctions/1" $r 200 ($r.Json.fuelType -eq "Diesel" -and $r.Json.status -eq "Active")
 $r = Call GET "/api/categories/2/auctions/1";          Check "GET    /categories/2/auctions/1 (ne ta kategorija)" $r 404
 $r = Call GET "/api/categories/9999/auctions";         Check "GET    /categories/9999/auctions (nera kat.)" $r 404
@@ -92,7 +92,7 @@ $upd2 = $car.Clone(); $upd2.vin = "WF0RXXTTGRMA99999"; $r = Call PUT "/api/categ
 $upd2.startingPrice = 20000;                           $r = Call PUT "/api/categories/1/auctions/1" $upd2; Check "PUT    kainos keitimas, kai yra statymu (Audi)" $r 422 -Show
 
 "=== STATYMAI: SKAITYMAS ==="
-$r = Call GET "/api/categories/1/auctions/1/bids";     Check "GET    /categories/1/auctions/1/bids" $r 200 ($r.Json.Count -eq 4 -and $r.Json[0].amount -eq 25500)
+$r = Call GET "/api/categories/1/auctions/1/bids";     Check "GET    /categories/1/auctions/1/bids" $r 200 ($r.Json.totalCount -eq 4 -and $r.Json.items[0].amount -eq 25500)
 $r = Call GET "/api/categories/1/auctions/1/bids/1";   Check "GET    /categories/1/auctions/1/bids/1" $r 200
 $r = Call GET "/api/categories/1/auctions/2/bids/1";   Check "GET    /categories/1/auctions/2/bids/1 (ne tas aukc.)" $r 404
 $r = Call GET "/api/categories/2/auctions/1/bids";     Check "GET    /categories/2/auctions/1/bids (ne ta kat.)" $r 404
@@ -112,7 +112,7 @@ $r = Call PUT "$b/$bid1" @{ amount = 26300 };                     Check "PUT    
 $r = Call PUT "$b/$bid1" @{ amount = 26500 };                     Check "PUT    padidinti iki 26 500" $r 200 ($r.Json.amount -eq 26500)
 $r = Call DELETE "$b/$bid2";                                      Check "DELETE atsaukti statyma" $r 204
 $r = Call DELETE "$b/$bid2";                                      Check "DELETE jau atsauktas" $r 404
-$r = Call GET "/api/categories/1/auctions/2/bids";    $endedBid = $r.Json[0].id
+$r = Call GET "/api/categories/1/auctions/2/bids";    $endedBid = $r.Json.items[0].id
 $r = Call POST "/api/categories/1/auctions/2/bids" @{ amount = 50000; bidderName = "Velyvas V." }; Check "POST   i pasibaigusi aukciona" $r 422 -Show
 $r = Call PUT "/api/categories/1/auctions/2/bids/$endedBid" @{ amount = 50000 }; Check "PUT    pasibaigusio aukciono statyma" $r 422
 $r = Call DELETE "/api/categories/1/auctions/2/bids/$endedBid";                  Check "DELETE pasibaigusio aukciono statyma" $r 422
@@ -122,8 +122,56 @@ $r = Call POST "/api/categories/2/auctions/5/bids" @{ amount = 30000; bidderName
 $r = Call DELETE "/api/categories/$newCat/auctions/$newAuc"; Check "DELETE aukciona (su statymu)" $r 204
 $r = Call DELETE "/api/categories/$newCat";            Check "DELETE /categories/$newCat" $r 204
 $r = Call GET "/api/categories/$newCat";               Check "GET    /categories/$newCat (istrinta)" $r 404
-$r = Call GET "/api/categories";                       Check "GET    /categories (vel 6)" $r 200 ($r.Json.Count -eq 6)
-$r = Call GET "/api/categories/1/auctions/1/bids";     Check "GET    Audi statymai nepakito (4)" $r 200 ($r.Json.Count -eq 4)
+$r = Call GET "/api/categories";                       Check "GET    /categories (vel 6)" $r 200 ($r.Json.totalCount -eq 6)
+$r = Call GET "/api/categories/1/auctions/1/bids";     Check "GET    Audi statymai nepakito (4)" $r 200 ($r.Json.totalCount -eq 4)
+
+
+"=== PUSLAPIAVIMAS ==="
+function Rels($links) { ($links | ForEach-Object { $_.rel }) -join "," }
+$r = Call GET "/api/categories?page=1&pageSize=4";     Check "GET    /categories?page=1&pageSize=4" $r 200 ($r.Json.items.Count -eq 4 -and $r.Json.totalPages -eq 2)
+"     links: " + (Rels $r.Json.links)
+$r = Call GET "/api/categories?page=2&pageSize=4";     Check "GET    /categories?page=2&pageSize=4" $r 200 ($r.Json.items.Count -eq 2 -and (Rels $r.Json.links) -match "previous" -and (Rels $r.Json.links) -notmatch "next")
+$r = Call GET "/api/categories?page=99";               Check "GET    /categories?page=99 (tuscias puslapis)" $r 200 ($r.Json.items.Count -eq 0 -and $r.Json.totalCount -eq 6)
+$r = Call GET "/api/categories?page=0";                Check "GET    ?page=0" $r 422 -Show
+$r = Call GET "/api/categories?pageSize=51";           Check "GET    ?pageSize=51" $r 422
+$r = Call GET "/api/categories?page=abc";              Check "GET    ?page=abc (ne skaicius)" $r 400 -Show
+$r = Call GET "/api/categories/2/auctions?pageSize=1&fuelType=Diesel&page=1"
+$next = ($r.Json.links | Where-Object rel -eq "next").href
+Check "GET    next nuoroda islaiko filtrus" $r 200 ($next -match "fuelType=Diesel" -and $next -match "page=2")
+"     next: $next"
+
+"=== FILTRAVIMAS IR RIKIAVIMAS ==="
+$r = Call GET "/api/categories?search=vis";            Check "GET    /categories?search=vis" $r 200 ($r.Json.totalCount -eq 1 -and $r.Json.items[0].name -eq "Visureigis")
+$r = Call GET "/api/categories/2/auctions?status=Active";   Check "GET    universalai ?status=Active" $r 200 ($r.Json.totalCount -eq 1)
+$r = Call GET "/api/categories/2/auctions?status=Upcoming"; Check "GET    universalai ?status=Upcoming" $r 200 ($r.Json.totalCount -eq 1 -and $r.Json.items[0].make -eq "Škoda")
+$r = Call GET "/api/categories/2/auctions?status=Ended";    Check "GET    universalai ?status=Ended" $r 200 ($r.Json.totalCount -eq 1)
+$r = Call GET "/api/categories/2/auctions?fuelType=Diesel"; Check "GET    universalai ?fuelType=Diesel" $r 200 ($r.Json.totalCount -eq 2)
+$r = Call GET "/api/categories/1/auctions?minPrice=20000";  Check "GET    sedanai ?minPrice=20000 (dabartine kaina)" $r 200 ($r.Json.totalCount -eq 1 -and $r.Json.items[0].make -eq "Audi")
+$r = Call GET "/api/categories/2/auctions?make=bmw";        Check "GET    universalai ?make=bmw" $r 200 ($r.Json.totalCount -eq 1)
+$r = Call GET "/api/categories/2/auctions?sort=-price";     Check "GET    universalai ?sort=-price" $r 200 ($r.Json.items[0].make -eq "Škoda")
+$r = Call GET "/api/categories/2/auctions?sort=year";       Check "GET    universalai ?sort=year" $r 200 ($r.Json.items[0].year -eq 2018)
+$r = Call GET "/api/categories/2/auctions?minYear=2019&maxMileage=150000"; Check "GET    ?minYear=2019&maxMileage=150000" $r 200 ($r.Json.totalCount -eq 2)
+$r = Call GET "/api/categories/1/auctions/1/bids?minAmount=25000";  Check "GET    Audi statymai ?minAmount=25000" $r 200 ($r.Json.totalCount -eq 2)
+$r = Call GET "/api/categories/1/auctions/1/bids?bidderName=tomas"; Check "GET    Audi statymai ?bidderName=tomas" $r 200 ($r.Json.totalCount -eq 2)
+$r = Call GET "/api/categories/1/auctions?minPrice=5000&maxPrice=1000"; Check "GET    minPrice > maxPrice" $r 422 -Show
+$r = Call GET "/api/categories/1/auctions?sort=color";      Check "GET    ?sort=color (nepalaikomas)" $r 422
+$r = Call GET "/api/categories/1/auctions?status=Parduota"; Check "GET    ?status=Parduota (nera tokios)" $r 400
+
+"=== HYPERMEDIA ==="
+$r = Call GET "/api/categories/1/auctions/1";          Check "GET    aktyvus aukcionas turi place-bid" $r 200 ((Rels $r.Json.links) -match "place-bid" -and (Rels $r.Json.links) -match "update")
+"     links: " + (Rels $r.Json.links)
+$r = Call GET "/api/categories/1/auctions/2";          Check "GET    pasibaiges: be place-bid ir update" $r 200 ((Rels $r.Json.links) -notmatch "place-bid" -and (Rels $r.Json.links) -notmatch "update")
+"     links: " + (Rels $r.Json.links)
+$r = Call GET "/api/categories/1";                     Check "GET    kategorija su aukcionais: be delete" $r 200 ((Rels $r.Json.links) -notmatch "delete" -and $r.Json.auctionCount -eq 2)
+$r = Call GET "/api/categories/1/auctions/1/bids/1";   Check "GET    aktyvaus aukciono statymas: update, delete" $r 200 ((Rels $r.Json.links) -match "update")
+
+"=== SUVESTINE ==="
+$r = Call GET "/api/categories/1/auctions/1/summary";  Check "GET    Audi suvestine" $r 200 ($r.Json.category.name -eq "Sedanas" -and $r.Json.bidCount -eq 4 -and $r.Json.uniqueBidders -eq 3 -and $r.Json.nextMinimumBid -eq 25750 -and $r.Json.leadingBid.bidderName -eq "Darius P." -and $r.Json.winner -eq $null -and $r.Json.recentBids.Count -eq 4)
+"     " + ($r.Json | Select-Object currentPrice, nextMinimumBid, bidCount, uniqueBidders, timeRemaining | ConvertTo-Json -Compress)
+$r = Call GET "/api/categories/1/auctions/2/summary";  Check "GET    Corolla (pasibaiges) suvestine" $r 200 ($r.Json.winner.bidderName -eq "Rūta S." -and $r.Json.leadingBid -eq $null -and $r.Json.nextMinimumBid -eq $null)
+"     winner: $($r.Json.winner.bidderName) $($r.Json.winner.amount) | $($r.Json.timeRemaining)"
+$r = Call GET "/api/categories/2/auctions/5/summary";  Check "GET    Skoda (neprasidejes) suvestine" $r 200 ($r.Json.bidCount -eq 0 -and $r.Json.timeRemaining -match "Prasid")
+$r = Call GET "/api/categories/2/auctions/1/summary";  Check "GET    suvestine ne toje kategorijoje" $r 404
 
 ""
 "Is viso: $script:n, nepavyko: $script:fail"

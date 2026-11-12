@@ -10,8 +10,9 @@ public static class Mappings
 {
     // ---------- Kategorijos ----------
 
-    public static CategoryDto ToDto(this Category category) =>
-        new(category.Id, category.Name, category.Description, category.CreatedAt);
+    /// <summary>Kategorijų užklausą paverčia DTO; aukcionų skaičius apskaičiuojamas SQL užklausoje.</summary>
+    public static IQueryable<CategoryDto> SelectDto(this IQueryable<Category> query) =>
+        query.Select(c => new CategoryDto(c.Id, c.Name, c.Description, c.Auctions.Count, c.CreatedAt));
 
     // ---------- Aukcionai ----------
 

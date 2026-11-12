@@ -1,6 +1,8 @@
 using System.Globalization;
+using AuctionApi.Dtos;
 using AuctionApi.Models;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace AuctionApi.Controllers;
 
@@ -46,4 +48,51 @@ public abstract class ApiControllerBase : ControllerBase
                 : $"{action} negalima – aukcionas jau pasibaigė, rezultatas galutinis.");
 
     protected static string Money(decimal amount) => amount.ToString("N2", Lithuanian) + " €";
+
+    /// <summary>
+    /// Sukuria sąrašo puslapį su navigacijos nuorodomis (self, first, previous, next, last).
+    /// Nuorodose išlaikomi visi filtrai iš dabartinės užklausos – keičiasi tik puslapio numeris.
+    /// </summary>
+    protected PagedResponse<T> Paged<T>(IReadOnlyList<T> items, PagingQuery query, int totalCount, LinkDto? createLink)
+    {
+        var totalPages = (int)Math.Ceiling(totalCount / (double)query.PageSize);
+        var links = new List<LinkDto> { new("self", PageHref(query.Page, query.PageSize), "GET") };
+
+        if (totalPages > 0)
+        {
+            links.Add(new("first", PageHref(1, query.PageSize), "GET"));
+
+            if (query.Page > 1)
+            {
+                links.Add(new("previous", PageHref(Math.Min(query.Page - 1, totalPages), query.PageSize), "GET"));
+            }
+
+            if (query.Page < totalPages)
+            {
+                links.Add(new("next", PageHref(query.Page + 1, query.PageSize), "GET"));
+            }
+
+            links.Add(new("last", PageHref(totalPages, query.PageSize), "GET"));
+        }
+
+        if (createLink is not null)
+        {
+            links.Add(createLink);
+        }
+
+        return new PagedResponse<T>(items, query.Page, query.PageSize, totalCount, totalPages, links);
+    }
+
+    private string PageHref(int page, int pageSize)
+    {
+        var parameters = Request.Query
+            .Where(q => !q.Key.Equals("page", StringComparison.OrdinalIgnoreCase) &&
+                        !q.Key.Equals("pageSize", StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(q => q.Key, q => (string?)q.Value.ToString());
+
+        parameters["page"] = page.ToString(CultureInfo.InvariantCulture);
+        parameters["pageSize"] = pageSize.ToString(CultureInfo.InvariantCulture);
+
+        return QueryHelpers.AddQueryString(Request.Path, parameters);
+    }
 }

@@ -1,5 +1,6 @@
 using AuctionApi.Data;
 using AuctionApi.Dtos;
+using AuctionApi.Infrastructure;
 using AuctionApi.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -10,16 +11,36 @@ namespace AuctionApi.Controllers;
 [Route("api/categories")]
 public class CategoriesController(AuctionDbContext db) : ApiControllerBase
 {
-    /// <summary>Visų kategorijų sąrašas.</summary>
+    /// <summary>Kategorijų sąrašas su puslapiavimu ir paieška.</summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<ActionResult<IEnumerable<CategoryDto>>> GetAll()
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    public async Task<ActionResult<PagedResponse<CategoryDto>>> GetAll([FromQuery] CategoryQuery query)
     {
-        var categories = await db.Categories
+        var categories = db.Categories.AsQueryable();
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var term = query.Search.Trim().ToLower();
+            categories = categories.Where(c =>
+                c.Name.ToLower().Contains(term) || c.Description.ToLower().Contains(term));
+        }
+
+        var totalCount = await categories.CountAsync();
+
+        var items = await categories
             .OrderBy(c => c.Name)
+            .Skip((query.Page - 1) * query.PageSize)
+            .Take(query.PageSize)
+            .SelectDto()
             .ToListAsync();
 
-        return Ok(categories.Select(c => c.ToDto()));
+        return Ok(Paged(
+            items.Select(WithLinks).ToList(),
+            query,
+            totalCount,
+            createLink: new LinkDto("create", ApiLinks.Categories, "POST")));
     }
 
     /// <summary>Viena kategorija pagal ID.</summary>
@@ -28,9 +49,9 @@ public class CategoriesController(AuctionDbContext db) : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<CategoryDto>> GetById(int categoryId)
     {
-        var category = await db.Categories.FirstOrDefaultAsync(c => c.Id == categoryId);
+        var category = await FindDto(categoryId);
 
-        return category is null ? CategoryNotFound(categoryId) : Ok(category.ToDto());
+        return category is null ? CategoryNotFound(categoryId) : Ok(WithLinks(category));
     }
 
     /// <summary>Sukuria naują kategoriją.</summary>
@@ -58,8 +79,10 @@ public class CategoriesController(AuctionDbContext db) : ApiControllerBase
         db.Categories.Add(category);
         await db.SaveChangesAsync();
 
+        var dto = WithLinks((await FindDto(category.Id))!);
+
         // 201 Created + Location antraštė su naujo resurso adresu
-        return CreatedAtAction(nameof(GetById), new { categoryId = category.Id }, category.ToDto());
+        return CreatedAtAction(nameof(GetById), new { categoryId = category.Id }, dto);
     }
 
     /// <summary>Atnaujina kategoriją (pakeičiami visi laukai).</summary>
@@ -87,7 +110,7 @@ public class CategoriesController(AuctionDbContext db) : ApiControllerBase
         category.Description = request.Description.Trim();
         await db.SaveChangesAsync();
 
-        return Ok(category.ToDto());
+        return Ok(WithLinks((await FindDto(categoryId))!));
     }
 
     /// <summary>Ištrina kategoriją. Kategorijos, kurioje yra aukcionų, ištrinti negalima.</summary>
@@ -116,6 +139,12 @@ public class CategoriesController(AuctionDbContext db) : ApiControllerBase
 
         return NoContent();
     }
+
+    private Task<CategoryDto?> FindDto(int categoryId) =>
+        db.Categories.Where(c => c.Id == categoryId).SelectDto().FirstOrDefaultAsync();
+
+    private static CategoryDto WithLinks(CategoryDto dto) =>
+        dto with { Links = ApiLinks.ForCategory(dto.Id, dto.AuctionCount) };
 
     // Pavadinimas turi būti unikalus (neatsižvelgiant į didžiąsias / mažąsias raides)
     private Task<bool> NameIsTaken(string name, int? exceptId) =>

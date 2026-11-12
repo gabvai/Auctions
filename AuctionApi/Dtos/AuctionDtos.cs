@@ -30,6 +30,8 @@ public record AuctionDto(
     DateTime CreatedAt)
 {
     public AuctionStatus Status => AuctionStatusRules.GetStatus(StartsAt, EndsAt, DateTime.UtcNow);
+
+    public IReadOnlyList<LinkDto> Links { get; init; } = [];
 }
 
 /// <summary>Aukciono duomenys kūrimui (POST) ir atnaujinimui (PUT).</summary>
