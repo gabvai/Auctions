@@ -1,3 +1,5 @@
+using System.Globalization;
+using AuctionApi.Models;
 using Microsoft.AspNetCore.Mvc;
 
 namespace AuctionApi.Controllers;
@@ -8,6 +10,8 @@ namespace AuctionApi.Controllers;
 [ApiController]
 public abstract class ApiControllerBase : ControllerBase
 {
+    private static readonly CultureInfo Lithuanian = CultureInfo.GetCultureInfo("lt-LT");
+
     protected ObjectResult CategoryNotFound(int categoryId) =>
         Problem(
             statusCode: StatusCodes.Status404NotFound,
@@ -26,6 +30,20 @@ public abstract class ApiControllerBase : ControllerBase
             title: "Statymas nerastas",
             detail: $"Aukcione {auctionId} nėra statymo su ID {bidId}.");
 
+    /// <summary>409 – veiksmas prieštarauja esamai duomenų būsenai (dublikatas, susiję įrašai).</summary>
     protected ObjectResult Conflict(string title, string detail) =>
         Problem(statusCode: StatusCodes.Status409Conflict, title: title, detail: detail);
+
+    /// <summary>422 – užklausa teisinga, bet pažeidžia verslo taisyklę (per mažas statymas ir pan.).</summary>
+    protected ObjectResult Unprocessable(string title, string detail) =>
+        Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: title, detail: detail);
+
+    protected ObjectResult AuctionNotActive(AuctionStatus status, string action) =>
+        Unprocessable(
+            status == AuctionStatus.Upcoming ? "Aukcionas dar neprasidėjo" : "Aukcionas pasibaigė",
+            status == AuctionStatus.Upcoming
+                ? $"{action} galima tik prasidėjus aukcionui."
+                : $"{action} negalima – aukcionas jau pasibaigė, rezultatas galutinis.");
+
+    protected static string Money(decimal amount) => amount.ToString("N2", Lithuanian) + " €";
 }

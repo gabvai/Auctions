@@ -9,6 +9,13 @@ namespace AuctionApi.Controllers;
 /// <summary>
 /// Aukciono statymai. Hierarchinis kelias per visus 3 objektus:
 /// /api/categories/{categoryId}/auctions/{auctionId}/bids
+///
+/// Verslo taisyklės (pažeidus – 422):
+///  • statyti, keisti ir atšaukti statymus galima tik vykstant aukcionui;
+///  • statymas turi būti ne mažesnis nei dabartinė kaina + minimalus žingsnis
+///    (pirmasis – ne mažesnis nei pradinė kaina);
+///  • pirmaujantis statytojas negali perstatyti pats savęs nauju statymu;
+///  • esamą statymą galima tik padidinti.
 /// </summary>
 [Route("api/categories/{categoryId:int}/auctions/{auctionId:int}/bids")]
 public class BidsController(AuctionDbContext db) : ApiControllerBase
@@ -19,7 +26,7 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<IEnumerable<BidDto>>> GetAll(int categoryId, int auctionId)
     {
-        if (!await AuctionExists(categoryId, auctionId))
+        if (await FindAuction(categoryId, auctionId) is null)
         {
             return AuctionNotFound(categoryId, auctionId);
         }
@@ -49,18 +56,44 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<BidDto>> Create(int categoryId, int auctionId, CreateBidRequest request)
     {
-        if (!await AuctionExists(categoryId, auctionId))
+        var auction = await FindAuction(categoryId, auctionId);
+        if (auction is null)
         {
             return AuctionNotFound(categoryId, auctionId);
+        }
+
+        var status = auction.GetStatus(DateTime.UtcNow);
+        if (status != AuctionStatus.Active)
+        {
+            return AuctionNotActive(status, "Statyti");
+        }
+
+        var amount = request.Amount!.Value;
+        var bidderName = request.BidderName.Trim();
+        var highestBid = await HighestBid(auctionId);
+
+        if (highestBid is not null &&
+            string.Equals(highestBid.BidderName, bidderName, StringComparison.OrdinalIgnoreCase))
+        {
+            return Unprocessable(
+                "Jūs jau pirmaujate",
+                $"{bidderName} jau turi didžiausią statymą ({Money(highestBid.Amount)}). Padidinkite esamą statymą (PUT).");
+        }
+
+        var minimum = highestBid is null ? auction.StartingPrice : highestBid.Amount + auction.MinIncrement;
+        if (amount < minimum)
+        {
+            return TooLow(minimum);
         }
 
         var bid = new Bid
         {
             AuctionId = auctionId,
-            Amount = request.Amount!.Value,
-            BidderName = request.BidderName.Trim(),
+            Amount = amount,
+            BidderName = bidderName,
             CreatedAt = DateTime.UtcNow,
         };
 
@@ -70,11 +103,12 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
         return CreatedAtAction(nameof(GetById), new { categoryId, auctionId, bidId = bid.Id }, bid.ToDto());
     }
 
-    /// <summary>Atnaujina statymo sumą.</summary>
+    /// <summary>Padidina statymo sumą.</summary>
     [HttpPut("{bidId:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<BidDto>> Update(int categoryId, int auctionId, int bidId, UpdateBidRequest request)
     {
         var bid = await FindBid(categoryId, auctionId, bidId);
@@ -83,16 +117,39 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
             return BidNotFound(auctionId, bidId);
         }
 
-        bid.Amount = request.Amount!.Value;
+        var status = bid.Auction.GetStatus(DateTime.UtcNow);
+        if (status != AuctionStatus.Active)
+        {
+            return AuctionNotActive(status, "Keisti statymą");
+        }
+
+        var amount = request.Amount!.Value;
+        if (amount <= bid.Amount)
+        {
+            return Unprocessable(
+                "Statymą galima tik padidinti",
+                $"Dabartinis statymas yra {Money(bid.Amount)}. Nauja suma turi būti didesnė.");
+        }
+
+        // Padidintas statymas turi viršyti didžiausią aukciono statymą bent minimaliu žingsniu
+        var highestAmount = await db.Bids.Where(b => b.AuctionId == auctionId).MaxAsync(b => b.Amount);
+        var minimum = highestAmount + bid.Auction.MinIncrement;
+        if (amount < minimum)
+        {
+            return TooLow(minimum);
+        }
+
+        bid.Amount = amount;
         await db.SaveChangesAsync();
 
         return Ok(bid.ToDto());
     }
 
-    /// <summary>Atšaukia (ištrina) statymą.</summary>
+    /// <summary>Atšaukia (ištrina) statymą. Galima tik vykstant aukcionui.</summary>
     [HttpDelete("{bidId:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Delete(int categoryId, int auctionId, int bidId)
     {
         var bid = await FindBid(categoryId, auctionId, bidId);
@@ -101,19 +158,36 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
             return BidNotFound(auctionId, bidId);
         }
 
+        var status = bid.Auction.GetStatus(DateTime.UtcNow);
+        if (status != AuctionStatus.Active)
+        {
+            return AuctionNotActive(status, "Atšaukti statymą");
+        }
+
         db.Bids.Remove(bid);
         await db.SaveChangesAsync();
 
         return NoContent();
     }
 
-    private Task<bool> AuctionExists(int categoryId, int auctionId) =>
-        db.Auctions.AnyAsync(a => a.Id == auctionId && a.CategoryId == categoryId);
+    private Task<Auction?> FindAuction(int categoryId, int auctionId) =>
+        db.Auctions.FirstOrDefaultAsync(a => a.Id == auctionId && a.CategoryId == categoryId);
 
     // Statymas randamas tik tada, kai visa grandinė teisinga: kategorija → aukcionas → statymas
     private Task<Bid?> FindBid(int categoryId, int auctionId, int bidId) =>
-        db.Bids.FirstOrDefaultAsync(b =>
-            b.Id == bidId &&
-            b.AuctionId == auctionId &&
-            b.Auction.CategoryId == categoryId);
+        db.Bids
+            .Include(b => b.Auction)
+            .FirstOrDefaultAsync(b =>
+                b.Id == bidId &&
+                b.AuctionId == auctionId &&
+                b.Auction.CategoryId == categoryId);
+
+    private Task<Bid?> HighestBid(int auctionId) =>
+        db.Bids
+            .Where(b => b.AuctionId == auctionId)
+            .OrderByDescending(b => b.Amount)
+            .FirstOrDefaultAsync();
+
+    private ObjectResult TooLow(decimal minimum) =>
+        Unprocessable("Per mažas statymas", $"Mažiausia galima suma: {Money(minimum)}.");
 }

@@ -1,15 +1,28 @@
 using System.Text.Json.Serialization;
 using AuctionApi.Data;
+using AuctionApi.Infrastructure;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Paslaugų registracija (Dependency Injection konteineris)
 // Enum reikšmės JSON'e rašomos tekstu ("Diesel"), o ne skaičiumi (1)
-builder.Services.AddControllers()
+// Validacijos klaidose laukai vadinami taip pat kaip JSON'e ("engineCapacity", ne "EngineCapacity")
+builder.Services.AddControllers(options =>
+        options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider()))
     .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+// Validacijos klaidos: 400 – sugadinta užklausa, 422 – netinkamos reikšmės
+builder.Services.Configure<ApiBehaviorOptions>(options =>
+    options.InvalidModelStateResponseFactory = ValidationResponses.Create);
+
+// Visos klaidos grąžinamos vienodu ProblemDetails (application/problem+json) formatu
+builder.Services.AddProblemDetails();
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 // OpenAPI specifikacijos generavimas (pasiekiama adresu /openapi/v1.json)
 builder.Services.AddOpenApi();
@@ -40,6 +53,13 @@ using (var scope = app.Services.CreateScope())
 }
 
 // HTTP užklausų apdorojimo grandinė (middleware pipeline)
+
+// Neapdorotos išimtys → GlobalExceptionHandler
+app.UseExceptionHandler();
+
+// Tušti klaidų atsakymai (pvz., 404 neegzistuojančiam keliui, 405 netinkamam metodui) → ProblemDetails
+app.UseStatusCodePages();
+
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();

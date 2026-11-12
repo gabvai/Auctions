@@ -1,5 +1,6 @@
 using AuctionApi.Data;
 using AuctionApi.Dtos;
+using AuctionApi.Models;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -52,6 +53,7 @@ public class AuctionsController(AuctionDbContext db) : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<AuctionDto>> Create(int categoryId, AuctionRequest request)
     {
         if (!await CategoryExists(categoryId))
@@ -80,12 +82,30 @@ public class AuctionsController(AuctionDbContext db) : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<AuctionDto>> Update(int categoryId, int auctionId, AuctionRequest request)
     {
         var auction = await db.Auctions.FirstOrDefaultAsync(a => a.Id == auctionId && a.CategoryId == categoryId);
         if (auction is null)
         {
             return AuctionNotFound(categoryId, auctionId);
+        }
+
+        // Pasibaigusio aukciono rezultatas galutinis – jo keisti negalima
+        if (auction.GetStatus(DateTime.UtcNow) == AuctionStatus.Ended)
+        {
+            return Unprocessable(
+                "Aukcionas pasibaigė",
+                "Pasibaigusio aukciono redaguoti negalima – rezultatas galutinis.");
+        }
+
+        // Jei jau yra statymų, kainodaros keisti negalima – tai pakeistų žaidimo taisykles statytojams
+        var hasBids = await db.Bids.AnyAsync(b => b.AuctionId == auctionId);
+        if (hasBids && (request.StartingPrice != auction.StartingPrice || request.MinIncrement != auction.MinIncrement))
+        {
+            return Unprocessable(
+                "Kainodaros keisti negalima",
+                "Aukcione jau yra statymų, todėl pradinės kainos ir minimalaus žingsnio keisti negalima.");
         }
 
         var vin = request.Vin.Trim().ToUpperInvariant();

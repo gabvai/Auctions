@@ -38,6 +38,7 @@ public class CategoriesController(AuctionDbContext db) : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<CategoryDto>> Create(CategoryRequest request)
     {
         var name = request.Name.Trim();
@@ -67,6 +68,7 @@ public class CategoriesController(AuctionDbContext db) : ApiControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<CategoryDto>> Update(int categoryId, CategoryRequest request)
     {
         var category = await db.Categories.FirstOrDefaultAsync(c => c.Id == categoryId);
@@ -106,7 +108,7 @@ public class CategoriesController(AuctionDbContext db) : ApiControllerBase
         {
             return Conflict(
                 "Kategorijos ištrinti negalima",
-                $"Kategorijoje yra {auctionCount} aukcionų. Pirmiausia ištrinkite juos arba perkelkite.");
+                $"Kategorijoje yra aukcionų (iš viso: {auctionCount}). Pirmiausia juos ištrinkite.");
         }
 
         db.Categories.Remove(category);

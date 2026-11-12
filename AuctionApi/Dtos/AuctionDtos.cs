@@ -1,15 +1,8 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 using AuctionApi.Models;
 
 namespace AuctionApi.Dtos;
-
-/// <summary>Aukciono būsena, apskaičiuojama pagal dabartinį laiką.</summary>
-public enum AuctionStatus
-{
-    Upcoming,
-    Active,
-    Ended,
-}
 
 /// <summary>Automobilio aukcionas, kokį grąžina API.</summary>
 public record AuctionDto(
@@ -36,10 +29,7 @@ public record AuctionDto(
     DateTime EndsAt,
     DateTime CreatedAt)
 {
-    public AuctionStatus Status =>
-        DateTime.UtcNow < StartsAt ? AuctionStatus.Upcoming
-        : DateTime.UtcNow < EndsAt ? AuctionStatus.Active
-        : AuctionStatus.Ended;
+    public AuctionStatus Status => AuctionStatusRules.GetStatus(StartsAt, EndsAt, DateTime.UtcNow);
 }
 
 /// <summary>Aukciono duomenys kūrimui (POST) ir atnaujinimui (PUT).</summary>
@@ -110,31 +100,40 @@ public class AuctionRequest : IValidatableObject
     [Required(ErrorMessage = "Aukciono pabaiga privaloma.")]
     public DateTimeOffset? EndsAt { get; set; }
 
+    // Lauko pavadinimas taip, kaip jis rašomas JSON'e (EngineCapacity -> engineCapacity)
+    private static string Json(string propertyName) => JsonNamingPolicy.CamelCase.ConvertName(propertyName);
+
     /// <summary>Taisyklės, apimančios kelis laukus vienu metu.</summary>
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (StartsAt is not null && EndsAt is not null && EndsAt <= StartsAt)
         {
             yield return new ValidationResult(
-                "Aukciono pabaiga turi būti vėliau nei pradžia.", [nameof(EndsAt)]);
+                "Aukciono pabaiga turi būti vėliau nei pradžia.", [Json(nameof(EndsAt))]);
+        }
+
+        if (EndsAt is not null && EndsAt <= DateTimeOffset.UtcNow)
+        {
+            yield return new ValidationResult(
+                "Aukciono pabaiga turi būti ateityje.", [Json(nameof(EndsAt))]);
         }
 
         if (Year is not null && Year > DateTime.UtcNow.Year + 1)
         {
             yield return new ValidationResult(
-                "Pagaminimo metai negali būti ateityje.", [nameof(Year)]);
+                "Pagaminimo metai negali būti ateityje.", [Json(nameof(Year))]);
         }
 
         if (FuelType is not null and not Models.FuelType.Electric && EngineCapacity is null)
         {
             yield return new ValidationResult(
-                "Variklio tūris privalomas visiems automobiliams, išskyrus elektromobilius.", [nameof(EngineCapacity)]);
+                "Variklio tūris privalomas visiems automobiliams, išskyrus elektromobilius.", [Json(nameof(EngineCapacity))]);
         }
 
         if (FuelType is Models.FuelType.Electric && EngineCapacity is not null)
         {
             yield return new ValidationResult(
-                "Elektromobilis neturi variklio tūrio – palikite lauką tuščią.", [nameof(EngineCapacity)]);
+                "Elektromobilis neturi variklio tūrio – palikite lauką tuščią.", [Json(nameof(EngineCapacity))]);
         }
     }
 }
