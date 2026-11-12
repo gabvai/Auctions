@@ -1,10 +1,15 @@
+using System.Text.Json.Serialization;
 using AuctionApi.Data;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
 // Paslaugų registracija (Dependency Injection konteineris)
-builder.Services.AddControllers();
+// Enum reikšmės JSON'e rašomos tekstu ("Diesel"), o ne skaičiumi (1)
+builder.Services.AddControllers()
+    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 // OpenAPI specifikacijos generavimas (pasiekiama adresu /openapi/v1.json)
 builder.Services.AddOpenApi();
