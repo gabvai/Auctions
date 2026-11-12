@@ -33,6 +33,21 @@ public class AuctionDbContext(DbContextOptions<AuctionDbContext> options) : DbCo
         {
             entity.Property(a => a.Title).HasMaxLength(200);
             entity.Property(a => a.Description).HasMaxLength(2000);
+
+            entity.Property(a => a.Make).HasMaxLength(50);
+            entity.Property(a => a.Model).HasMaxLength(100);
+            entity.Property(a => a.Color).HasMaxLength(50);
+            entity.Property(a => a.City).HasMaxLength(100);
+            entity.Property(a => a.EngineCapacity).HasPrecision(3, 1);
+
+            // Enum reikšmės DB saugomos tekstu ("Diesel"), o ne skaičiumi (1) – lengviau skaityti
+            entity.Property(a => a.FuelType).HasConversion<string>().HasMaxLength(20);
+            entity.Property(a => a.Transmission).HasConversion<string>().HasMaxLength(20);
+
+            // VIN visada 17 simbolių ir negali kartotis – tas pats automobilis neparduodamas dviejuose aukcionuose
+            entity.Property(a => a.Vin).HasMaxLength(17).IsFixedLength();
+            entity.HasIndex(a => a.Vin).IsUnique();
+
             entity.Property(a => a.StartingPrice).HasPrecision(12, 2);
             entity.Property(a => a.MinIncrement).HasPrecision(12, 2);
 

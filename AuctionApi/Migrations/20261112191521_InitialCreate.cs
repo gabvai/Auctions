@@ -36,6 +36,17 @@ namespace AuctionApi.Migrations
                     CategoryId = table.Column<int>(type: "integer", nullable: false),
                     Title = table.Column<string>(type: "character varying(200)", maxLength: 200, nullable: false),
                     Description = table.Column<string>(type: "character varying(2000)", maxLength: 2000, nullable: false),
+                    Make = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    Model = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
+                    Year = table.Column<int>(type: "integer", nullable: false),
+                    MileageKm = table.Column<int>(type: "integer", nullable: false),
+                    FuelType = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    Transmission = table.Column<string>(type: "character varying(20)", maxLength: 20, nullable: false),
+                    EngineCapacity = table.Column<decimal>(type: "numeric(3,1)", precision: 3, scale: 1, nullable: true),
+                    PowerKw = table.Column<int>(type: "integer", nullable: false),
+                    Color = table.Column<string>(type: "character varying(50)", maxLength: 50, nullable: false),
+                    Vin = table.Column<string>(type: "character(17)", fixedLength: true, maxLength: 17, nullable: false),
+                    City = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
                     StartingPrice = table.Column<decimal>(type: "numeric(12,2)", precision: 12, scale: 2, nullable: false),
                     MinIncrement = table.Column<decimal>(type: "numeric(12,2)", precision: 12, scale: 2, nullable: false),
                     StartsAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
@@ -79,6 +90,12 @@ namespace AuctionApi.Migrations
                 name: "IX_Auctions_CategoryId",
                 table: "Auctions",
                 column: "CategoryId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_Auctions_Vin",
+                table: "Auctions",
+                column: "Vin",
+                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_Bids_AuctionId",

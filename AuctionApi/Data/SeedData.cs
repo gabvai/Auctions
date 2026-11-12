@@ -4,7 +4,8 @@ using Microsoft.EntityFrameworkCore;
 namespace AuctionApi.Data;
 
 /// <summary>
-/// Pradiniai duomenys. Įrašomi tik tada, kai duomenų bazė dar tuščia.
+/// Pradiniai duomenys: automobilių kategorijos (kėbulo tipai), aukcionai ir statymai.
+/// Įrašomi tik tada, kai duomenų bazė dar tuščia.
 /// Datos skaičiuojamos nuo užpildymo momento, todėl visada turime ir aktyvių,
 /// ir pasibaigusių, ir dar neprasidėjusių aukcionų.
 /// </summary>
@@ -45,130 +46,156 @@ public static class SeedData
         [
             new Category
             {
-                Name = "Laikrodžiai ir papuošalai",
-                Description = "Mechaniniai ir kvarciniai laikrodžiai, žiedai, apyrankės, auskarai ir kiti papuošalai.",
+                Name = "Sedanas",
+                Description = "Keturių durų automobiliai su atskira bagažine. Patogūs kasdienėms kelionėms ir ilgiems atstumams.",
                 CreatedAt = now.AddDays(-60),
                 Auctions =
                 [
                     CreateAuction(
-                        "Rolex Datejust 1978",
-                        "Automatinis vyriškas laikrodis, nerūdijantis plienas, 36 mm korpusas. Veikia tiksliai, aptarnautas 2024 m., yra originali dėžutė.",
-                        startingPrice: 3500, minIncrement: 100,
+                        "Audi A6 45 TDI quattro",
+                        "Pirmas savininkas Lietuvoje, visa serviso istorija pas oficialų atstovą. Matrix LED žibintai, odinis salonas, šildomos sėdynės.",
+                        new CarInfo("Audi", "A6", 2020, 118_000, FuelType.Diesel, Transmission.Automatic, 3.0m, 170, "Juoda", "WAUZZZF27LN012345", "Vilnius"),
+                        startingPrice: 24_000, minIncrement: 250,
                         startsAt: now.AddDays(-5), endsAt: now.AddDays(9), now,
-                        ("Tomas K.", 3500), ("Ieva M.", 3650), ("Tomas K.", 3800), ("Darius P.", 4000)),
+                        ("Tomas K.", 24_000), ("Ieva M.", 24_500), ("Tomas K.", 25_000), ("Darius P.", 25_500)),
                     CreateAuction(
-                        "Sidabrinė Art Deco apyrankė",
-                        "925 prabos sidabro apyrankė su oniksu, apie 1930 m. Ilgis 18 cm, svoris 24 g.",
-                        startingPrice: 180, minIncrement: 10,
+                        "Toyota Corolla 1.8 Hybrid",
+                        "Ekonomiškas hibridas, vidutinės sąnaudos 4,3 l/100 km. Garantinis aptarnavimas atliktas laiku, be eismo įvykių.",
+                        new CarInfo("Toyota", "Corolla", 2021, 64_000, FuelType.Hybrid, Transmission.Automatic, 1.8m, 90, "Balta", "SB1Z93BE10E214587", "Kaunas"),
+                        startingPrice: 15_500, minIncrement: 100,
                         startsAt: now.AddDays(-20), endsAt: now.AddDays(-6), now,
-                        ("Rūta S.", 180), ("Mantas J.", 200), ("Rūta S.", 230)),
+                        ("Rūta S.", 15_500), ("Mantas J.", 15_700), ("Rūta S.", 16_000)),
                 ],
             },
             new Category
             {
-                Name = "Menas ir antikvariatas",
-                Description = "Tapyba, grafika, skulptūros, antikvariniai baldai ir interjero detalės.",
+                Name = "Universalas",
+                Description = "Automobiliai su ilgu stogu ir didele bagažine. Tinka šeimoms ir kelionėms su daug bagažo.",
                 CreatedAt = now.AddDays(-58),
                 Auctions =
                 [
                     CreateAuction(
-                        "Aliejinis paveikslas „Nemuno slėnis“",
-                        "XX a. vidurio peizažas, aliejus ant drobės, 60 × 80 cm, originalus medinis rėmas.",
-                        startingPrice: 450, minIncrement: 25,
+                        "BMW 320d Touring M Sport",
+                        "M Sport paketas, panoraminis stoglangis, adaptyvi pakaba. Neseniai pakeisti stabdžių diskai ir trinkelės.",
+                        new CarInfo("BMW", "320d Touring", 2019, 142_000, FuelType.Diesel, Transmission.Automatic, 2.0m, 140, "Mėlyna", "WBA8J51040A385216", "Klaipėda"),
+                        startingPrice: 14_000, minIncrement: 250,
                         startsAt: now.AddDays(-3), endsAt: now.AddDays(11), now,
-                        ("Laura V.", 450), ("Andrius B.", 500)),
+                        ("Laura V.", 14_000), ("Andrius B.", 14_500)),
                     CreateAuction(
-                        "Ąžuolinė komoda, XIX a. pabaiga",
-                        "Restauruota keturių stalčių komoda su originaliomis žalvarinėmis rankenėlėmis. Matmenys 110 × 50 × 85 cm.",
-                        startingPrice: 600, minIncrement: 50,
+                        "Volkswagen Passat Variant 2.0 TDI",
+                        "DSG pavarų dėžė, adaptyvi kruizo kontrolė, kablys priekabai. Techninė apžiūra galioja iki 2027 m.",
+                        new CarInfo("Volkswagen", "Passat Variant", 2018, 189_000, FuelType.Diesel, Transmission.Automatic, 2.0m, 110, "Pilka", "WVWZZZ3CZJE098734", "Šiauliai"),
+                        startingPrice: 9_500, minIncrement: 100,
                         startsAt: now.AddDays(-25), endsAt: now.AddDays(-10), now,
-                        ("Jonas R.", 600), ("Eglė T.", 700), ("Jonas R.", 750), ("Eglė T.", 850)),
+                        ("Jonas R.", 9_500), ("Eglė T.", 9_700), ("Jonas R.", 9_800), ("Eglė T.", 10_100)),
                     CreateAuction(
-                        "Bronzinė skulptūra „Šokėja“",
-                        "Bronzos skulptūra ant marmurinio pagrindo, aukštis 42 cm. Signuota, apie 1960 m.",
-                        startingPrice: 900, minIncrement: 50,
+                        "Škoda Superb Combi 2.0 TSI 4x4",
+                        "Laurin & Klement komplektacija, keturių ratų pavara, Canton garso sistema. Dar galioja gamintojo garantija.",
+                        new CarInfo("Škoda", "Superb Combi", 2022, 48_000, FuelType.Petrol, Transmission.Automatic, 2.0m, 200, "Žalia", "TMBLJ9NP4N7051862", "Vilnius"),
+                        startingPrice: 27_000, minIncrement: 250,
                         startsAt: now.AddDays(2), endsAt: now.AddDays(16), now),
                 ],
             },
             new Category
             {
-                Name = "Kolekcionavimas",
-                Description = "Pašto ženklai, monetos, banknotai, atvirukai ir kiti kolekciniai daiktai.",
+                Name = "Visureigis",
+                Description = "SUV ir krosoveriai su aukštesne prošvaise. Dažnai su visų ratų pavara, tinka blogesniems keliams.",
                 CreatedAt = now.AddDays(-55),
                 Auctions =
                 [
                     CreateAuction(
-                        "Lietuvos pašto ženklų rinkinys 1918–1940",
-                        "142 ženklai albume, dauguma nenaudoti. Yra retų 1919 m. laidos ženklų.",
-                        startingPrice: 250, minIncrement: 10,
+                        "Volvo XC60 T6 Recharge",
+                        "Įkraunamas hibridas, elektra nuvažiuoja apie 50 km. Pilot Assist, 360° kamera, Harman Kardon garso sistema.",
+                        new CarInfo("Volvo", "XC60", 2021, 72_000, FuelType.PluginHybrid, Transmission.Automatic, 2.0m, 250, "Sidabrinė", "YV1UZA8V1M1774520", "Vilnius"),
+                        startingPrice: 32_000, minIncrement: 500,
                         startsAt: now.AddDays(-2), endsAt: now.AddDays(5), now,
-                        ("Paulius G.", 250), ("Simona D.", 270), ("Paulius G.", 300)),
+                        ("Paulius G.", 32_000), ("Simona D.", 32_500), ("Paulius G.", 33_500)),
                     CreateAuction(
-                        "10 litų sidabrinė moneta (1936 m.)",
-                        "Prieškarinė moneta su Vytauto Didžiojo atvaizdu, būklė XF, be valymo žymių.",
-                        startingPrice: 120, minIncrement: 5,
+                        "Toyota RAV4 2.5 Hybrid AWD",
+                        "Visų ratų pavara, žieminių ir vasarinių padangų komplektai. Aptarnauta pas oficialų atstovą.",
+                        new CarInfo("Toyota", "RAV4", 2020, 98_000, FuelType.Hybrid, Transmission.Automatic, 2.5m, 160, "Raudona", "JTMW43FV40D063918", "Panevėžys"),
+                        startingPrice: 22_000, minIncrement: 250,
                         startsAt: now.AddDays(-15), endsAt: now.AddDays(-1), now,
-                        ("Karolis N.", 120), ("Agnė L.", 140)),
+                        ("Karolis N.", 22_000), ("Agnė L.", 22_500)),
                 ],
             },
             new Category
             {
-                Name = "Elektronika",
-                Description = "Retro ir šiuolaikinė elektronika: kompiuteriai, žaidimų konsolės, fotoaparatai, garso technika.",
+                Name = "Hečbekas",
+                Description = "Kompaktiški automobiliai su galiniu atveriamu dangčiu. Patogūs mieste, lengva rasti vietą parkavimui.",
                 CreatedAt = now.AddDays(-50),
                 Auctions =
                 [
                     CreateAuction(
-                        "Nintendo Game Boy (1989) su originalia dėžute",
-                        "Pirmosios kartos Game Boy, veikiantis ekranas ir garsas, kartu žaidimas Tetris.",
-                        startingPrice: 150, minIncrement: 10,
+                        "Volkswagen Golf 1.5 TSI",
+                        "Mechaninė pavarų dėžė, skaitmeninis prietaisų skydelis, Apple CarPlay. Nerūkyta, garažuota.",
+                        new CarInfo("Volkswagen", "Golf", 2020, 76_000, FuelType.Petrol, Transmission.Manual, 1.5m, 96, "Balta", "WVWZZZCDZLW126475", "Kaunas"),
+                        startingPrice: 13_000, minIncrement: 100,
                         startsAt: now.AddDays(-1), endsAt: now.AddDays(6), now,
-                        ("Mantas J.", 150)),
+                        ("Mantas J.", 13_000)),
                     CreateAuction(
-                        "Fotoaparatas Zenit-E su Helios-44 objektyvu",
-                        "Juostinis veidrodinis fotoaparatas, užraktas veikia visais greičiais, objektyvas be įbrėžimų.",
-                        startingPrice: 60, minIncrement: 5,
+                        "Renault Zoe R135",
+                        "Elektromobilis, nuosava baterija (ne nuoma), realus nuvažiuojamas atstumas apie 300 km. Šilumos siurblys.",
+                        new CarInfo("Renault", "Zoe", 2021, 41_000, FuelType.Electric, Transmission.Automatic, null, 100, "Mėlyna", "VF1AG000X66513024", "Vilnius"),
+                        startingPrice: 11_000, minIncrement: 100,
                         startsAt: now.AddDays(-12), endsAt: now.AddDays(-2), now,
-                        ("Laura V.", 60), ("Darius P.", 75), ("Laura V.", 90)),
+                        ("Laura V.", 11_000), ("Darius P.", 11_200), ("Laura V.", 11_400)),
                 ],
             },
             new Category
             {
-                Name = "Knygos ir rankraščiai",
-                Description = "Senos ir retos knygos, pirmieji leidimai, žemėlapiai, rankraščiai ir laiškai.",
+                Name = "Kupė ir kabrioletas",
+                Description = "Dviejų durų sportiški automobiliai ir automobiliai su nuimamu stogu.",
                 CreatedAt = now.AddDays(-45),
                 Auctions =
                 [
                     CreateAuction(
-                        "Maironio „Pavasario balsai“, 1920 m. leidimas",
-                        "Kietais viršeliais, 240 psl., nedideli nusidėvėjimo požymiai, visi puslapiai vietoje.",
-                        startingPrice: 200, minIncrement: 10,
+                        "Mazda MX-5 2.0 Skyactiv-G",
+                        "Minkštas stogas, mechaninė pavarų dėžė, sportinė išmetimo sistema. Žiemą laikytas garaže.",
+                        new CarInfo("Mazda", "MX-5", 2019, 52_000, FuelType.Petrol, Transmission.Manual, 2.0m, 135, "Raudona", "JMZND6A60K0301457", "Klaipėda"),
+                        startingPrice: 17_000, minIncrement: 250,
                         startsAt: now.AddDays(-4), endsAt: now.AddDays(10), now,
-                        ("Ieva M.", 210), ("Andrius B.", 230)),
+                        ("Ieva M.", 17_250), ("Andrius B.", 17_500)),
                     CreateAuction(
-                        "Senųjų Lietuvos žemėlapių albumas",
-                        "XVI–XIX a. žemėlapių faksimilės, 48 lapai, didelis formatas, 1985 m. leidimas.",
-                        startingPrice: 80, minIncrement: 5,
+                        "BMW 430i Coupe",
+                        "M Sport paketas, adaptyvūs LED žibintai, Harman Kardon garso sistema. Du raktų komplektai.",
+                        new CarInfo("BMW", "430i Coupe", 2018, 96_000, FuelType.Petrol, Transmission.Automatic, 2.0m, 185, "Juoda", "WBA4R71030AF92635", "Vilnius"),
+                        startingPrice: 21_000, minIncrement: 250,
                         startsAt: now.AddDays(-6), endsAt: now.AddDays(20), now),
                 ],
             },
             new Category
             {
-                Name = "Sportas ir laisvalaikis",
-                Description = "Sporto atributika, autografai, kolekcinė apranga ir laisvalaikio reikmenys.",
+                Name = "Mikroautobusas",
+                Description = "Vienatūriai ir mikroautobusai keleiviams ar kroviniams vežti.",
                 CreatedAt = now.AddDays(-40),
                 Auctions =
                 [
                     CreateAuction(
-                        "Krepšinio kamuolys su 1992 m. rinktinės parašais",
-                        "Oficialus rungtynių kamuolys su 9 žaidėjų parašais, pridedamas autentiškumo sertifikatas.",
-                        startingPrice: 1200, minIncrement: 100,
+                        "Volkswagen Transporter T6 2.0 TDI",
+                        "Krovininis variantas, ilga bazė, pertvara su langu. Reguliariai aptarnautas, tinka verslui.",
+                        new CarInfo("Volkswagen", "Transporter T6", 2019, 165_000, FuelType.Diesel, Transmission.Manual, 2.0m, 110, "Balta", "WV1ZZZ7HZKH148203", "Kaunas"),
+                        startingPrice: 18_000, minIncrement: 250,
                         startsAt: now.AddDays(-7), endsAt: now.AddDays(4), now,
-                        ("Tomas K.", 1200), ("Karolis N.", 1400), ("Simona D.", 1500)),
+                        ("Tomas K.", 18_000), ("Karolis N.", 18_500), ("Simona D.", 18_750)),
                 ],
             },
         ];
     }
+
+    /// <summary>Automobilio techniniai duomenys (tik seed duomenims patogiau surašyti).</summary>
+    private record CarInfo(
+        string Make,
+        string Model,
+        int Year,
+        int MileageKm,
+        FuelType FuelType,
+        Transmission Transmission,
+        decimal? EngineCapacity,
+        int PowerKw,
+        string Color,
+        string Vin,
+        string City);
 
     /// <summary>
     /// Sukuria aukcioną su statymais. Statymų laikai tolygiai išdėstomi tarp aukciono
@@ -177,6 +204,7 @@ public static class SeedData
     private static Auction CreateAuction(
         string title,
         string description,
+        CarInfo car,
         decimal startingPrice,
         decimal minIncrement,
         DateTime startsAt,
@@ -191,6 +219,17 @@ public static class SeedData
         {
             Title = title,
             Description = description,
+            Make = car.Make,
+            Model = car.Model,
+            Year = car.Year,
+            MileageKm = car.MileageKm,
+            FuelType = car.FuelType,
+            Transmission = car.Transmission,
+            EngineCapacity = car.EngineCapacity,
+            PowerKw = car.PowerKw,
+            Color = car.Color,
+            Vin = car.Vin,
+            City = car.City,
             StartingPrice = startingPrice,
             MinIncrement = minIncrement,
             StartsAt = startsAt,

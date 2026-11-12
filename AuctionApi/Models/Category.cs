@@ -1,7 +1,8 @@
 namespace AuctionApi.Models;
 
 /// <summary>
-/// Aukcionų kategorija (hierarchijos viršus): Kategorija → Aukcionas → Statymas.
+/// Automobilių kategorija pagal kėbulo tipą (pvz., Sedanas, Universalas, Visureigis).
+/// Hierarchijos viršus: Kategorija → Aukcionas → Statymas.
 /// </summary>
 public class Category
 {
