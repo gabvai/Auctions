@@ -7,6 +7,9 @@
     <!-- Nekuriamas AuctionApi.exe: programa paleidžiama per "dotnet AuctionApi.dll".
          Defender ASR taisyklė blokuoja naujus nežinomus .exe failus. -->
     <UseAppHost>false</UseAppHost>
+    <!-- XML komentarai (///) patenka į OpenAPI specifikaciją -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <UserSecretsId>dd32bfba-5083-4094-82f0-f6873f09fdd1</UserSecretsId>
   </PropertyGroup>
 

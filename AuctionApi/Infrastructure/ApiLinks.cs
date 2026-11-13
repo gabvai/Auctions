@@ -71,6 +71,14 @@ public static class ApiLinks
         return links;
     }
 
+    /// <summary>Suvestinės nuorodos: pati suvestinė (self), aukcionas ir visi aukciono veiksmai.</summary>
+    public static List<LinkDto> ForSummary(int categoryId, int auctionId, AuctionStatus status) =>
+        ForAuction(categoryId, auctionId, status)
+            .Where(l => l.Rel != "summary")
+            .Select(l => l.Rel == "self" ? l with { Rel = "auction" } : l)
+            .Prepend(new LinkDto("self", Summary(categoryId, auctionId), "GET"))
+            .ToList();
+
     public static List<LinkDto> ForBid(int categoryId, int auctionId, int bidId, AuctionStatus auctionStatus)
     {
         var links = new List<LinkDto>

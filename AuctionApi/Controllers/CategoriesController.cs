@@ -8,14 +8,15 @@ using Microsoft.EntityFrameworkCore;
 namespace AuctionApi.Controllers;
 
 /// <summary>Automobilių kategorijos (kėbulo tipai).</summary>
+[Tags("Kategorijos")]
 [Route("api/categories")]
 public class CategoriesController(AuctionDbContext db) : ApiControllerBase
 {
     /// <summary>Kategorijų sąrašas su puslapiavimu ir paieška.</summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesValidationProblem(StatusCodes.Status400BadRequest)]
+    [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<PagedResponse<CategoryDto>>> GetAll([FromQuery] CategoryQuery query)
     {
         var categories = db.Categories.AsQueryable();
@@ -46,7 +47,7 @@ public class CategoriesController(AuctionDbContext db) : ApiControllerBase
     /// <summary>Viena kategorija pagal ID.</summary>
     [HttpGet("{categoryId:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<CategoryDto>> GetById(int categoryId)
     {
         var category = await FindDto(categoryId);
@@ -57,9 +58,9 @@ public class CategoriesController(AuctionDbContext db) : ApiControllerBase
     /// <summary>Sukuria naują kategoriją.</summary>
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesValidationProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status409Conflict)]
+    [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<CategoryDto>> Create(CategoryRequest request)
     {
         var name = request.Name.Trim();
@@ -88,10 +89,10 @@ public class CategoriesController(AuctionDbContext db) : ApiControllerBase
     /// <summary>Atnaujina kategoriją (pakeičiami visi laukai).</summary>
     [HttpPut("{categoryId:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesValidationProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
+    [ProducesProblem(StatusCodes.Status409Conflict)]
+    [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<CategoryDto>> Update(int categoryId, CategoryRequest request)
     {
         var category = await db.Categories.FirstOrDefaultAsync(c => c.Id == categoryId);
@@ -116,8 +117,8 @@ public class CategoriesController(AuctionDbContext db) : ApiControllerBase
     /// <summary>Ištrina kategoriją. Kategorijos, kurioje yra aukcionų, ištrinti negalima.</summary>
     [HttpDelete("{categoryId:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
+    [ProducesProblem(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(int categoryId)
     {
         var category = await db.Categories.FirstOrDefaultAsync(c => c.Id == categoryId);

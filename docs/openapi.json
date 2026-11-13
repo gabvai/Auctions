@@ -1,0 +1,3742 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Automobilių aukcionų API",
+    "description": "REST API automobilių aukcionams.\n\n**Hierarchija:** Kategorija (kėbulo tipas) → Aukcionas (automobilis) → Statymas.\nKiekvienas resursas pasiekiamas tik per savo tėvinį resursą, pvz.\n`/api/categories/1/auctions/1/bids/4`. Jei grandinė neteisinga – grąžinamas 404.\n\n**Sąrašai** grąžinami puslapiais (`page`, `pageSize`) ir turi filtrus.\n**Kiekvienas resursas** turi `links` – nuorodas į galimus tolesnius veiksmus (HATEOAS).\n\n**Klaidos** grąžinamos `application/problem+json` formatu (RFC 9457):\n400 – sugadinta užklausa, 404 – nerasta, 409 – konfliktas, 422 – netinkami duomenys.",
+    "version": "v1"
+  },
+  "servers": [
+    {
+      "url": "http://localhost:5223/"
+    }
+  ],
+  "paths": {
+    "/api/categories/{categoryId}/auctions": {
+      "get": {
+        "tags": [
+          "Aukcionai"
+        ],
+        "summary": "Kategorijos aukcionų sąrašas su puslapiavimu, filtrais ir rikiavimu.",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "description": "Kategorijos (kėbulo tipo) ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Paieškos tekstas (neatsižvelgiama į didžiąsias / mažąsias raides).",
+            "schema": {
+              "maxLength": 100,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "make",
+            "in": "query",
+            "description": "Tiksli automobilio markė, pvz., BMW.",
+            "schema": {
+              "maxLength": 50,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "fuelType",
+            "in": "query",
+            "description": "Kuro tipas.",
+            "schema": {
+              "$ref": "#/components/schemas/FuelType"
+            }
+          },
+          {
+            "name": "transmission",
+            "in": "query",
+            "description": "Pavarų dėžės tipas.",
+            "schema": {
+              "$ref": "#/components/schemas/Transmission"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Aukciono būsena: Upcoming – dar neprasidėję, Active – vykstantys, Ended – pasibaigę.",
+            "schema": {
+              "$ref": "#/components/schemas/AuctionStatus"
+            }
+          },
+          {
+            "name": "minPrice",
+            "in": "query",
+            "description": "Mažiausia dabartinė kaina, € (dabartinė kaina = didžiausias statymas arba pradinė kaina).",
+            "schema": {
+              "maximum": 100000000,
+              "minimum": 0,
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "maxPrice",
+            "in": "query",
+            "description": "Didžiausia dabartinė kaina, €.",
+            "schema": {
+              "maximum": 100000000,
+              "minimum": 0,
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "minYear",
+            "in": "query",
+            "description": "Pagaminimo metai nuo.",
+            "schema": {
+              "maximum": 2100,
+              "minimum": 1900,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "maxYear",
+            "in": "query",
+            "description": "Pagaminimo metai iki.",
+            "schema": {
+              "maximum": 2100,
+              "minimum": 1900,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "maxMileage",
+            "in": "query",
+            "description": "Didžiausia rida, km.",
+            "schema": {
+              "maximum": 2000000,
+              "minimum": 0,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "Rikiavimas: endsAt (numatytasis), price, year, mileage, createdAt. Su '-' priekyje – mažėjančiai, pvz., -price.",
+            "schema": {
+              "pattern": "^-?(endsAt|price|year|mileage|createdAt)$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Puslapio numeris (nuo 1). Numatytasis – 1.",
+            "schema": {
+              "maximum": 100000,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Įrašų skaičius puslapyje (1–50). Numatytasis – 10.",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sėkminga užklausa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfAuctionDto"
+                },
+                "examples": {
+                  "page": {
+                    "summary": "Aktyvūs dyzeliniai sedanai (?status=Active&fuelType=Diesel&pageSize=1)",
+                    "value": {
+                      "items": [
+                        {
+                          "id": 1,
+                          "categoryId": 1,
+                          "title": "Audi A6 45 TDI quattro",
+                          "description": "Pirmas savininkas Lietuvoje, visa serviso istorija pas oficialų atstovą. Matrix LED žibintai, odinis salonas, šildomos sėdynės.",
+                          "make": "Audi",
+                          "model": "A6",
+                          "year": 2020,
+                          "mileageKm": 118000,
+                          "fuelType": "Diesel",
+                          "transmission": "Automatic",
+                          "engineCapacity": 3.0,
+                          "powerKw": 170,
+                          "color": "Juoda",
+                          "vin": "WAUZZZF27LN012345",
+                          "city": "Vilnius",
+                          "startingPrice": 24000,
+                          "minIncrement": 250,
+                          "currentPrice": 25500,
+                          "bidCount": 4,
+                          "startsAt": "2026-11-08T12:00:00Z",
+                          "endsAt": "2026-11-22T12:00:00Z",
+                          "createdAt": "2026-11-07T12:00:00Z",
+                          "status": "Active",
+                          "links": [
+                            {
+                              "rel": "self",
+                              "href": "/api/categories/1/auctions/1",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "summary",
+                              "href": "/api/categories/1/auctions/1/summary",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "category",
+                              "href": "/api/categories/1",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "bids",
+                              "href": "/api/categories/1/auctions/1/bids",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "update",
+                              "href": "/api/categories/1/auctions/1",
+                              "method": "PUT"
+                            },
+                            {
+                              "rel": "place-bid",
+                              "href": "/api/categories/1/auctions/1/bids",
+                              "method": "POST"
+                            },
+                            {
+                              "rel": "delete",
+                              "href": "/api/categories/1/auctions/1",
+                              "method": "DELETE"
+                            }
+                          ]
+                        }
+                      ],
+                      "page": 1,
+                      "pageSize": 1,
+                      "totalCount": 1,
+                      "totalPages": 1,
+                      "links": [
+                        {
+                          "rel": "self",
+                          "href": "/api/categories/1/auctions?page=1&pageSize=1",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "first",
+                          "href": "/api/categories/1/auctions?page=1&pageSize=1",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "last",
+                          "href": "/api/categories/1/auctions?page=1&pageSize=1",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "create",
+                          "href": "/api/categories/1/auctions",
+                          "method": "POST"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Užklausa sugadinta: neteisingas JSON, tuščias turinys arba netinkamas reikšmės tipas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "wrong-status": {
+                    "summary": "Neegzistuojanti būsena (?status=Parduota)",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Neteisinga užklausa",
+                      "status": 400,
+                      "detail": "Užklausos nepavyko perskaityti. Patikrinkite JSON sintaksę ir laukų tipus.",
+                      "errors": {
+                        "status": [
+                          "Lauko „status“ reikšmė yra netinkamo tipo arba formato."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "category-not-found": {
+                    "summary": "Kategorija neegzistuoja",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Kategorija nerasta",
+                      "status": 404,
+                      "detail": "Kategorija su ID 99 neegzistuoja.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Duomenys pažeidžia validacijos arba verslo taisykles.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "price-range": {
+                    "summary": "minPrice didesnė už maxPrice",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Neteisingi duomenys",
+                      "status": 422,
+                      "detail": "Kai kurie laukai neatitinka reikalavimų. Žr. 'errors'.",
+                      "errors": {
+                        "minPrice": [
+                          "minPrice negali būti didesnė už maxPrice."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  },
+                  "page-size": {
+                    "summary": "Per didelis puslapio dydis (pageSize=51)",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Neteisingi duomenys",
+                      "status": 422,
+                      "detail": "Kai kurie laukai neatitinka reikalavimų. Žr. 'errors'.",
+                      "errors": {
+                        "pageSize": [
+                          "Puslapio dydis turi būti nuo 1 iki 50."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Aukcionai"
+        ],
+        "summary": "Sukuria naują aukcioną kategorijoje.",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "description": "Kategorijos (kėbulo tipo) ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuctionRequest"
+              },
+              "examples": {
+                "ford": {
+                  "summary": "Naujas automobilio aukcionas",
+                  "value": {
+                    "title": "Ford Ranger 2.0 EcoBlue Wildtrak",
+                    "description": "Pikapas su keturių ratų pavara, krovinių dėžės dangčiu ir kabliu priekabai.",
+                    "make": "Ford",
+                    "model": "Ranger",
+                    "year": 2021,
+                    "mileageKm": 83000,
+                    "fuelType": "Diesel",
+                    "transmission": "Automatic",
+                    "engineCapacity": 2.0,
+                    "powerKw": 157,
+                    "color": "Oranžinė",
+                    "vin": "WF0RXXTTGRMA12345",
+                    "city": "Alytus",
+                    "startingPrice": 26000,
+                    "minIncrement": 250,
+                    "startsAt": "2026-11-13T12:00:00+00:00",
+                    "endsAt": "2026-11-20T12:00:00+00:00"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Resursas sukurtas. Jo adresas grąžinamas Location antraštėje.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuctionDto"
+                },
+                "examples": {
+                  "created": {
+                    "summary": "Aukcionas sukurtas",
+                    "value": {
+                      "id": 13,
+                      "categoryId": 3,
+                      "title": "Ford Ranger 2.0 EcoBlue Wildtrak",
+                      "description": "Pikapas su keturių ratų pavara, krovinių dėžės dangčiu ir kabliu priekabai.",
+                      "make": "Ford",
+                      "model": "Ranger",
+                      "year": 2021,
+                      "mileageKm": 83000,
+                      "fuelType": "Diesel",
+                      "transmission": "Automatic",
+                      "engineCapacity": 2.0,
+                      "powerKw": 157,
+                      "color": "Oranžinė",
+                      "vin": "WF0RXXTTGRMA12345",
+                      "city": "Alytus",
+                      "startingPrice": 26000,
+                      "minIncrement": 250,
+                      "currentPrice": 26000,
+                      "bidCount": 0,
+                      "startsAt": "2026-11-13T12:00:00Z",
+                      "endsAt": "2026-11-20T12:00:00Z",
+                      "createdAt": "2026-11-13T12:00:00Z",
+                      "status": "Upcoming",
+                      "links": [
+                        {
+                          "rel": "self",
+                          "href": "/api/categories/3/auctions/13",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "summary",
+                          "href": "/api/categories/3/auctions/13/summary",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "category",
+                          "href": "/api/categories/3",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "bids",
+                          "href": "/api/categories/3/auctions/13/bids",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "update",
+                          "href": "/api/categories/3/auctions/13",
+                          "method": "PUT"
+                        },
+                        {
+                          "rel": "place-bid",
+                          "href": "/api/categories/3/auctions/13/bids",
+                          "method": "POST"
+                        },
+                        {
+                          "rel": "delete",
+                          "href": "/api/categories/3/auctions/13",
+                          "method": "DELETE"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Užklausa sugadinta: neteisingas JSON, tuščias turinys arba netinkamas reikšmės tipas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "wrong-type-year": {
+                    "summary": "Netinkamas lauko „year“ tipas",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Neteisinga užklausa",
+                      "status": 400,
+                      "detail": "Užklausos nepavyko perskaityti. Patikrinkite JSON sintaksę ir laukų tipus.",
+                      "errors": {
+                        "year": [
+                          "Lauko „year“ reikšmė yra netinkamo tipo arba formato."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  },
+                  "broken-json": {
+                    "summary": "Sugadintas JSON",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Neteisinga užklausa",
+                      "status": 400,
+                      "detail": "Užklausos nepavyko perskaityti. Patikrinkite JSON sintaksę ir laukų tipus.",
+                      "errors": {
+                        "body": [
+                          "Užklausos turinys tuščias arba nėra teisingas JSON."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "category-not-found": {
+                    "summary": "Kategorija neegzistuoja",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Kategorija nerasta",
+                      "status": 404,
+                      "detail": "Kategorija su ID 99 neegzistuoja.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konfliktas su esamais duomenimis: dublikatas arba susiję įrašai.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "vin-taken": {
+                    "summary": "Toks VIN jau naudojamas",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "VIN jau naudojamas",
+                      "status": 409,
+                      "detail": "Automobilis su VIN WF0RXXTTGRMA12345 jau parduodamas kitame aukcione.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Duomenys pažeidžia validacijos arba verslo taisykles.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "validation": {
+                    "summary": "Netinkami automobilio duomenys",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Neteisingi duomenys",
+                      "status": 422,
+                      "detail": "Kai kurie laukai neatitinka reikalavimų. Žr. 'errors'.",
+                      "errors": {
+                        "vin": [
+                          "VIN turi būti 17 simbolių (raidės ir skaičiai, be I, O, Q)."
+                        ],
+                        "engineCapacity": [
+                          "Elektromobilis neturi variklio tūrio – palikite lauką tuščią."
+                        ],
+                        "endsAt": [
+                          "Aukciono pabaiga turi būti vėliau nei pradžia."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/categories/{categoryId}/auctions/{auctionId}": {
+      "get": {
+        "tags": [
+          "Aukcionai"
+        ],
+        "summary": "Vienas aukcionas pagal ID.",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "description": "Kategorijos (kėbulo tipo) ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "auctionId",
+            "in": "path",
+            "description": "Aukciono ID. Aukcionas turi priklausyti nurodytai kategorijai.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sėkminga užklausa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuctionDto"
+                },
+                "examples": {
+                  "active": {
+                    "summary": "Vykstantis aukcionas (su place-bid nuoroda)",
+                    "value": {
+                      "id": 1,
+                      "categoryId": 1,
+                      "title": "Audi A6 45 TDI quattro",
+                      "description": "Pirmas savininkas Lietuvoje, visa serviso istorija pas oficialų atstovą. Matrix LED žibintai, odinis salonas, šildomos sėdynės.",
+                      "make": "Audi",
+                      "model": "A6",
+                      "year": 2020,
+                      "mileageKm": 118000,
+                      "fuelType": "Diesel",
+                      "transmission": "Automatic",
+                      "engineCapacity": 3.0,
+                      "powerKw": 170,
+                      "color": "Juoda",
+                      "vin": "WAUZZZF27LN012345",
+                      "city": "Vilnius",
+                      "startingPrice": 24000,
+                      "minIncrement": 250,
+                      "currentPrice": 25500,
+                      "bidCount": 4,
+                      "startsAt": "2026-11-08T12:00:00Z",
+                      "endsAt": "2026-11-22T12:00:00Z",
+                      "createdAt": "2026-11-07T12:00:00Z",
+                      "status": "Active",
+                      "links": [
+                        {
+                          "rel": "self",
+                          "href": "/api/categories/1/auctions/1",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "summary",
+                          "href": "/api/categories/1/auctions/1/summary",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "category",
+                          "href": "/api/categories/1",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "bids",
+                          "href": "/api/categories/1/auctions/1/bids",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "update",
+                          "href": "/api/categories/1/auctions/1",
+                          "method": "PUT"
+                        },
+                        {
+                          "rel": "place-bid",
+                          "href": "/api/categories/1/auctions/1/bids",
+                          "method": "POST"
+                        },
+                        {
+                          "rel": "delete",
+                          "href": "/api/categories/1/auctions/1",
+                          "method": "DELETE"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "auction-not-found": {
+                    "summary": "Aukciono nėra šioje kategorijoje",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Aukcionas nerastas",
+                      "status": 404,
+                      "detail": "Kategorijoje 2 nėra aukciono su ID 1.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Aukcionai"
+        ],
+        "summary": "Atnaujina aukcioną (pakeičiami visi laukai).",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "description": "Kategorijos (kėbulo tipo) ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "auctionId",
+            "in": "path",
+            "description": "Aukciono ID. Aukcionas turi priklausyti nurodytai kategorijai.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuctionRequest"
+              },
+              "examples": {
+                "ford": {
+                  "summary": "Pakeista rida ir aprašymas",
+                  "value": {
+                    "title": "Ford Ranger 2.0 EcoBlue Wildtrak",
+                    "description": "Pikapas su keturių ratų pavara, krovinių dėžės dangčiu, kabliu priekabai ir žieminėmis padangomis.",
+                    "make": "Ford",
+                    "model": "Ranger",
+                    "year": 2021,
+                    "mileageKm": 84500,
+                    "fuelType": "Diesel",
+                    "transmission": "Automatic",
+                    "engineCapacity": 2.0,
+                    "powerKw": 157,
+                    "color": "Oranžinė",
+                    "vin": "WF0RXXTTGRMA12345",
+                    "city": "Alytus",
+                    "startingPrice": 26000,
+                    "minIncrement": 250,
+                    "startsAt": "2026-11-13T12:00:00+00:00",
+                    "endsAt": "2026-11-20T12:00:00+00:00"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Sėkminga užklausa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuctionDto"
+                },
+                "examples": {
+                  "updated": {
+                    "summary": "Aukcionas atnaujintas",
+                    "value": {
+                      "id": 13,
+                      "categoryId": 3,
+                      "title": "Ford Ranger 2.0 EcoBlue Wildtrak",
+                      "description": "Pikapas su keturių ratų pavara, krovinių dėžės dangčiu, kabliu priekabai ir žieminėmis padangomis.",
+                      "make": "Ford",
+                      "model": "Ranger",
+                      "year": 2021,
+                      "mileageKm": 84500,
+                      "fuelType": "Diesel",
+                      "transmission": "Automatic",
+                      "engineCapacity": 2.0,
+                      "powerKw": 157,
+                      "color": "Oranžinė",
+                      "vin": "WF0RXXTTGRMA12345",
+                      "city": "Alytus",
+                      "startingPrice": 26000,
+                      "minIncrement": 250,
+                      "currentPrice": 26000,
+                      "bidCount": 0,
+                      "startsAt": "2026-11-13T12:00:00Z",
+                      "endsAt": "2026-11-20T12:00:00Z",
+                      "createdAt": "2026-11-13T12:00:00Z",
+                      "status": "Upcoming",
+                      "links": [
+                        {
+                          "rel": "self",
+                          "href": "/api/categories/3/auctions/13",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "summary",
+                          "href": "/api/categories/3/auctions/13/summary",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "category",
+                          "href": "/api/categories/3",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "bids",
+                          "href": "/api/categories/3/auctions/13/bids",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "update",
+                          "href": "/api/categories/3/auctions/13",
+                          "method": "PUT"
+                        },
+                        {
+                          "rel": "place-bid",
+                          "href": "/api/categories/3/auctions/13/bids",
+                          "method": "POST"
+                        },
+                        {
+                          "rel": "delete",
+                          "href": "/api/categories/3/auctions/13",
+                          "method": "DELETE"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Užklausa sugadinta: neteisingas JSON, tuščias turinys arba netinkamas reikšmės tipas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "broken-json": {
+                    "summary": "Sugadintas JSON",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Neteisinga užklausa",
+                      "status": 400,
+                      "detail": "Užklausos nepavyko perskaityti. Patikrinkite JSON sintaksę ir laukų tipus.",
+                      "errors": {
+                        "body": [
+                          "Užklausos turinys tuščias arba nėra teisingas JSON."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "auction-not-found": {
+                    "summary": "Aukciono nėra šioje kategorijoje",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Aukcionas nerastas",
+                      "status": 404,
+                      "detail": "Kategorijoje 2 nėra aukciono su ID 1.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konfliktas su esamais duomenimis: dublikatas arba susiję įrašai.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "vin-taken": {
+                    "summary": "Toks VIN jau naudojamas",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "VIN jau naudojamas",
+                      "status": 409,
+                      "detail": "Automobilis su VIN WF0RXXTTGRMA12345 jau parduodamas kitame aukcione.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Duomenys pažeidžia validacijos arba verslo taisykles.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "validation": {
+                    "summary": "Netinkami automobilio duomenys",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Neteisingi duomenys",
+                      "status": 422,
+                      "detail": "Kai kurie laukai neatitinka reikalavimų. Žr. 'errors'.",
+                      "errors": {
+                        "vin": [
+                          "VIN turi būti 17 simbolių (raidės ir skaičiai, be I, O, Q)."
+                        ],
+                        "engineCapacity": [
+                          "Elektromobilis neturi variklio tūrio – palikite lauką tuščią."
+                        ],
+                        "endsAt": [
+                          "Aukciono pabaiga turi būti vėliau nei pradžia."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  },
+                  "ended": {
+                    "summary": "Pasibaigusio aukciono keisti negalima",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Aukcionas pasibaigė",
+                      "status": 422,
+                      "detail": "Pasibaigusio aukciono redaguoti negalima – rezultatas galutinis.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  },
+                  "has-bids": {
+                    "summary": "Esant statymams kainos keisti negalima",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Kainodaros keisti negalima",
+                      "status": 422,
+                      "detail": "Aukcione jau yra statymų, todėl pradinės kainos ir minimalaus žingsnio keisti negalima.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Aukcionai"
+        ],
+        "summary": "Ištrina aukcioną kartu su visais jo statymais.",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "description": "Kategorijos (kėbulo tipo) ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "auctionId",
+            "in": "path",
+            "description": "Aukciono ID. Aukcionas turi priklausyti nurodytai kategorijai.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Resursas ištrintas. Atsakymas be turinio."
+          },
+          "404": {
+            "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "auction-not-found": {
+                    "summary": "Aukciono nėra šioje kategorijoje",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Aukcionas nerastas",
+                      "status": 404,
+                      "detail": "Kategorijoje 2 nėra aukciono su ID 1.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/categories/{categoryId}/auctions/{auctionId}/summary": {
+      "get": {
+        "tags": [
+          "Aukcionai"
+        ],
+        "summary": "Aukciono suvestinė: aukcionas + kategorija + statymų statistika viename atsakyme.",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "description": "Kategorijos (kėbulo tipo) ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "auctionId",
+            "in": "path",
+            "description": "Aukciono ID. Aukcionas turi priklausyti nurodytai kategorijai.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sėkminga užklausa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuctionSummaryDto"
+                },
+                "examples": {
+                  "summary": {
+                    "summary": "Vykstančio aukciono suvestinė",
+                    "value": {
+                      "auction": {
+                        "id": 1,
+                        "categoryId": 1,
+                        "title": "Audi A6 45 TDI quattro",
+                        "description": "Pirmas savininkas Lietuvoje, visa serviso istorija pas oficialų atstovą. Matrix LED žibintai, odinis salonas, šildomos sėdynės.",
+                        "make": "Audi",
+                        "model": "A6",
+                        "year": 2020,
+                        "mileageKm": 118000,
+                        "fuelType": "Diesel",
+                        "transmission": "Automatic",
+                        "engineCapacity": 3.0,
+                        "powerKw": 170,
+                        "color": "Juoda",
+                        "vin": "WAUZZZF27LN012345",
+                        "city": "Vilnius",
+                        "startingPrice": 24000,
+                        "minIncrement": 250,
+                        "currentPrice": 25500,
+                        "bidCount": 4,
+                        "startsAt": "2026-11-08T12:00:00Z",
+                        "endsAt": "2026-11-22T12:00:00Z",
+                        "createdAt": "2026-11-07T12:00:00Z",
+                        "status": "Active",
+                        "links": [
+                          {
+                            "rel": "self",
+                            "href": "/api/categories/1/auctions/1",
+                            "method": "GET"
+                          },
+                          {
+                            "rel": "summary",
+                            "href": "/api/categories/1/auctions/1/summary",
+                            "method": "GET"
+                          },
+                          {
+                            "rel": "category",
+                            "href": "/api/categories/1",
+                            "method": "GET"
+                          },
+                          {
+                            "rel": "bids",
+                            "href": "/api/categories/1/auctions/1/bids",
+                            "method": "GET"
+                          },
+                          {
+                            "rel": "update",
+                            "href": "/api/categories/1/auctions/1",
+                            "method": "PUT"
+                          },
+                          {
+                            "rel": "place-bid",
+                            "href": "/api/categories/1/auctions/1/bids",
+                            "method": "POST"
+                          },
+                          {
+                            "rel": "delete",
+                            "href": "/api/categories/1/auctions/1",
+                            "method": "DELETE"
+                          }
+                        ]
+                      },
+                      "category": {
+                        "id": 1,
+                        "name": "Sedanas",
+                        "links": [
+                          {
+                            "rel": "self",
+                            "href": "/api/categories/1",
+                            "method": "GET"
+                          }
+                        ]
+                      },
+                      "currentPrice": 25500,
+                      "nextMinimumBid": 25750,
+                      "bidCount": 4,
+                      "uniqueBidders": 3,
+                      "leadingBid": {
+                        "id": 4,
+                        "auctionId": 1,
+                        "amount": 25500,
+                        "bidderName": "Darius P.",
+                        "createdAt": "2026-11-12T12:00:00Z",
+                        "links": [
+                          {
+                            "rel": "self",
+                            "href": "/api/categories/1/auctions/1/bids/4",
+                            "method": "GET"
+                          },
+                          {
+                            "rel": "auction",
+                            "href": "/api/categories/1/auctions/1",
+                            "method": "GET"
+                          },
+                          {
+                            "rel": "update",
+                            "href": "/api/categories/1/auctions/1/bids/4",
+                            "method": "PUT"
+                          },
+                          {
+                            "rel": "delete",
+                            "href": "/api/categories/1/auctions/1/bids/4",
+                            "method": "DELETE"
+                          }
+                        ]
+                      },
+                      "winner": null,
+                      "timeRemaining": "Liko 8 d. 23 val. 15 min.",
+                      "recentBids": [
+                        {
+                          "id": 4,
+                          "auctionId": 1,
+                          "amount": 25500,
+                          "bidderName": "Darius P.",
+                          "createdAt": "2026-11-12T12:00:00Z",
+                          "links": [
+                            {
+                              "rel": "self",
+                              "href": "/api/categories/1/auctions/1/bids/4",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "auction",
+                              "href": "/api/categories/1/auctions/1",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "update",
+                              "href": "/api/categories/1/auctions/1/bids/4",
+                              "method": "PUT"
+                            },
+                            {
+                              "rel": "delete",
+                              "href": "/api/categories/1/auctions/1/bids/4",
+                              "method": "DELETE"
+                            }
+                          ]
+                        },
+                        {
+                          "id": 3,
+                          "auctionId": 1,
+                          "amount": 25000,
+                          "bidderName": "Tomas K.",
+                          "createdAt": "2026-11-11T12:00:00Z",
+                          "links": [
+                            {
+                              "rel": "self",
+                              "href": "/api/categories/1/auctions/1/bids/3",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "auction",
+                              "href": "/api/categories/1/auctions/1",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "update",
+                              "href": "/api/categories/1/auctions/1/bids/3",
+                              "method": "PUT"
+                            },
+                            {
+                              "rel": "delete",
+                              "href": "/api/categories/1/auctions/1/bids/3",
+                              "method": "DELETE"
+                            }
+                          ]
+                        }
+                      ],
+                      "links": [
+                        {
+                          "rel": "self",
+                          "href": "/api/categories/1/auctions/1/summary",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "auction",
+                          "href": "/api/categories/1/auctions/1",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "category",
+                          "href": "/api/categories/1",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "bids",
+                          "href": "/api/categories/1/auctions/1/bids",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "update",
+                          "href": "/api/categories/1/auctions/1",
+                          "method": "PUT"
+                        },
+                        {
+                          "rel": "place-bid",
+                          "href": "/api/categories/1/auctions/1/bids",
+                          "method": "POST"
+                        },
+                        {
+                          "rel": "delete",
+                          "href": "/api/categories/1/auctions/1",
+                          "method": "DELETE"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "auction-not-found": {
+                    "summary": "Aukciono nėra šioje kategorijoje",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Aukcionas nerastas",
+                      "status": 404,
+                      "detail": "Kategorijoje 2 nėra aukciono su ID 1.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/categories/{categoryId}/auctions/{auctionId}/bids": {
+      "get": {
+        "tags": [
+          "Statymai"
+        ],
+        "summary": "Aukciono statymų sąrašas (didžiausias statymas pirmas) su puslapiavimu ir filtrais.",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "description": "Kategorijos (kėbulo tipo) ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "auctionId",
+            "in": "path",
+            "description": "Aukciono ID. Aukcionas turi priklausyti nurodytai kategorijai.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "minAmount",
+            "in": "query",
+            "description": "Mažiausia statymo suma, €.",
+            "schema": {
+              "maximum": 100000000,
+              "minimum": 0,
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "maxAmount",
+            "in": "query",
+            "description": "Didžiausia statymo suma, €.",
+            "schema": {
+              "maximum": 100000000,
+              "minimum": 0,
+              "type": "number",
+              "format": "double"
+            }
+          },
+          {
+            "name": "bidderName",
+            "in": "query",
+            "description": "Statytojo vardo paieška.",
+            "schema": {
+              "maxLength": 100,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Puslapio numeris (nuo 1). Numatytasis – 1.",
+            "schema": {
+              "maximum": 100000,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Įrašų skaičius puslapyje (1–50). Numatytasis – 10.",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sėkminga užklausa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfBidDto"
+                },
+                "examples": {
+                  "page": {
+                    "summary": "Pirmas puslapis (didžiausi statymai pirmi)",
+                    "value": {
+                      "items": [
+                        {
+                          "id": 4,
+                          "auctionId": 1,
+                          "amount": 25500,
+                          "bidderName": "Darius P.",
+                          "createdAt": "2026-11-12T12:00:00Z",
+                          "links": [
+                            {
+                              "rel": "self",
+                              "href": "/api/categories/1/auctions/1/bids/4",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "auction",
+                              "href": "/api/categories/1/auctions/1",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "update",
+                              "href": "/api/categories/1/auctions/1/bids/4",
+                              "method": "PUT"
+                            },
+                            {
+                              "rel": "delete",
+                              "href": "/api/categories/1/auctions/1/bids/4",
+                              "method": "DELETE"
+                            }
+                          ]
+                        },
+                        {
+                          "id": 3,
+                          "auctionId": 1,
+                          "amount": 25000,
+                          "bidderName": "Tomas K.",
+                          "createdAt": "2026-11-11T12:00:00Z",
+                          "links": [
+                            {
+                              "rel": "self",
+                              "href": "/api/categories/1/auctions/1/bids/3",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "auction",
+                              "href": "/api/categories/1/auctions/1",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "update",
+                              "href": "/api/categories/1/auctions/1/bids/3",
+                              "method": "PUT"
+                            },
+                            {
+                              "rel": "delete",
+                              "href": "/api/categories/1/auctions/1/bids/3",
+                              "method": "DELETE"
+                            }
+                          ]
+                        }
+                      ],
+                      "page": 1,
+                      "pageSize": 2,
+                      "totalCount": 4,
+                      "totalPages": 2,
+                      "links": [
+                        {
+                          "rel": "self",
+                          "href": "/api/categories/1/auctions/1/bids?page=1&pageSize=2",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "first",
+                          "href": "/api/categories/1/auctions/1/bids?page=1&pageSize=2",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "next",
+                          "href": "/api/categories/1/auctions/1/bids?page=2&pageSize=2",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "last",
+                          "href": "/api/categories/1/auctions/1/bids?page=2&pageSize=2",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "create",
+                          "href": "/api/categories/1/auctions/1/bids",
+                          "method": "POST"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Užklausa sugadinta: neteisingas JSON, tuščias turinys arba netinkamas reikšmės tipas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "wrong-type-minAmount": {
+                    "summary": "Netinkamas lauko „minAmount“ tipas",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Neteisinga užklausa",
+                      "status": 400,
+                      "detail": "Užklausos nepavyko perskaityti. Patikrinkite JSON sintaksę ir laukų tipus.",
+                      "errors": {
+                        "minAmount": [
+                          "Lauko „minAmount“ reikšmė yra netinkamo tipo arba formato."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "auction-not-found": {
+                    "summary": "Aukciono nėra šioje kategorijoje",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Aukcionas nerastas",
+                      "status": 404,
+                      "detail": "Kategorijoje 2 nėra aukciono su ID 1.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Duomenys pažeidžia validacijos arba verslo taisykles.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "amount-range": {
+                    "summary": "minAmount didesnė už maxAmount",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Neteisingi duomenys",
+                      "status": 422,
+                      "detail": "Kai kurie laukai neatitinka reikalavimų. Žr. 'errors'.",
+                      "errors": {
+                        "minAmount": [
+                          "minAmount negali būti didesnė už maxAmount."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Statymai"
+        ],
+        "summary": "Atlieka naują statymą aukcione.",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "description": "Kategorijos (kėbulo tipo) ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "auctionId",
+            "in": "path",
+            "description": "Aukciono ID. Aukcionas turi priklausyti nurodytai kategorijai.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBidRequest"
+              },
+              "examples": {
+                "bid": {
+                  "summary": "Naujas statymas (dabartinė kaina 25 500 €, žingsnis 250 €)",
+                  "value": {
+                    "amount": 25750,
+                    "bidderName": "Ieva M."
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Resursas sukurtas. Jo adresas grąžinamas Location antraštėje.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BidDto"
+                },
+                "examples": {
+                  "created": {
+                    "summary": "Statymas priimtas",
+                    "value": {
+                      "id": 28,
+                      "auctionId": 1,
+                      "amount": 25750,
+                      "bidderName": "Ieva M.",
+                      "createdAt": "2026-11-13T12:00:00Z",
+                      "links": [
+                        {
+                          "rel": "self",
+                          "href": "/api/categories/1/auctions/1/bids/28",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "auction",
+                          "href": "/api/categories/1/auctions/1",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "update",
+                          "href": "/api/categories/1/auctions/1/bids/28",
+                          "method": "PUT"
+                        },
+                        {
+                          "rel": "delete",
+                          "href": "/api/categories/1/auctions/1/bids/28",
+                          "method": "DELETE"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Užklausa sugadinta: neteisingas JSON, tuščias turinys arba netinkamas reikšmės tipas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "wrong-type-amount": {
+                    "summary": "Netinkamas lauko „amount“ tipas",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Neteisinga užklausa",
+                      "status": 400,
+                      "detail": "Užklausos nepavyko perskaityti. Patikrinkite JSON sintaksę ir laukų tipus.",
+                      "errors": {
+                        "amount": [
+                          "Lauko „amount“ reikšmė yra netinkamo tipo arba formato."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "auction-not-found": {
+                    "summary": "Aukciono nėra šioje kategorijoje",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Aukcionas nerastas",
+                      "status": 404,
+                      "detail": "Kategorijoje 2 nėra aukciono su ID 1.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Duomenys pažeidžia validacijos arba verslo taisykles.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "too-low": {
+                    "summary": "Per mažas statymas",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Per mažas statymas",
+                      "status": 422,
+                      "detail": "Mažiausia galima suma: 25 750,00 €.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  },
+                  "already-leading": {
+                    "summary": "Pirmaujantis statytojas perstato save",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Jūs jau pirmaujate",
+                      "status": 422,
+                      "detail": "Darius P. jau turi didžiausią statymą (25 500,00 €). Padidinkite esamą statymą (PUT).",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  },
+                  "auction-ended": {
+                    "summary": "Aukcionas jau pasibaigęs",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Aukcionas pasibaigė",
+                      "status": 422,
+                      "detail": "Statyti negalima – aukcionas jau pasibaigė, rezultatas galutinis.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  },
+                  "upcoming": {
+                    "summary": "Aukcionas dar neprasidėjęs",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Aukcionas dar neprasidėjo",
+                      "status": 422,
+                      "detail": "Statyti galima tik prasidėjus aukcionui.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  },
+                  "validation": {
+                    "summary": "Netinkami laukai",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Neteisingi duomenys",
+                      "status": 422,
+                      "detail": "Kai kurie laukai neatitinka reikalavimų. Žr. 'errors'.",
+                      "errors": {
+                        "amount": [
+                          "Suma turi būti nuo 1 iki 100 000 000 €."
+                        ],
+                        "bidderName": [
+                          "Statytojo vardas privalomas."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/categories/{categoryId}/auctions/{auctionId}/bids/{bidId}": {
+      "get": {
+        "tags": [
+          "Statymai"
+        ],
+        "summary": "Vienas statymas pagal ID.",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "description": "Kategorijos (kėbulo tipo) ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "auctionId",
+            "in": "path",
+            "description": "Aukciono ID. Aukcionas turi priklausyti nurodytai kategorijai.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "bidId",
+            "in": "path",
+            "description": "Statymo ID. Statymas turi priklausyti nurodytam aukcionui.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sėkminga užklausa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BidDto"
+                },
+                "examples": {
+                  "bid": {
+                    "summary": "Statymas vykstančiame aukcione",
+                    "value": {
+                      "id": 4,
+                      "auctionId": 1,
+                      "amount": 25500,
+                      "bidderName": "Darius P.",
+                      "createdAt": "2026-11-12T12:00:00Z",
+                      "links": [
+                        {
+                          "rel": "self",
+                          "href": "/api/categories/1/auctions/1/bids/4",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "auction",
+                          "href": "/api/categories/1/auctions/1",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "update",
+                          "href": "/api/categories/1/auctions/1/bids/4",
+                          "method": "PUT"
+                        },
+                        {
+                          "rel": "delete",
+                          "href": "/api/categories/1/auctions/1/bids/4",
+                          "method": "DELETE"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "bid-not-found": {
+                    "summary": "Statymo nėra šiame aukcione",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Statymas nerastas",
+                      "status": 404,
+                      "detail": "Aukcione 2 nėra statymo su ID 1.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Statymai"
+        ],
+        "summary": "Padidina statymo sumą.",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "description": "Kategorijos (kėbulo tipo) ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "auctionId",
+            "in": "path",
+            "description": "Aukciono ID. Aukcionas turi priklausyti nurodytai kategorijai.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "bidId",
+            "in": "path",
+            "description": "Statymo ID. Statymas turi priklausyti nurodytam aukcionui.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBidRequest"
+              },
+              "examples": {
+                "raise": {
+                  "summary": "Padidinti statymą",
+                  "value": {
+                    "amount": 26000
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Sėkminga užklausa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BidDto"
+                },
+                "examples": {
+                  "updated": {
+                    "summary": "Statymas padidintas",
+                    "value": {
+                      "id": 4,
+                      "auctionId": 1,
+                      "amount": 26000,
+                      "bidderName": "Darius P.",
+                      "createdAt": "2026-11-12T12:00:00Z",
+                      "links": [
+                        {
+                          "rel": "self",
+                          "href": "/api/categories/1/auctions/1/bids/4",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "auction",
+                          "href": "/api/categories/1/auctions/1",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "update",
+                          "href": "/api/categories/1/auctions/1/bids/4",
+                          "method": "PUT"
+                        },
+                        {
+                          "rel": "delete",
+                          "href": "/api/categories/1/auctions/1/bids/4",
+                          "method": "DELETE"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Užklausa sugadinta: neteisingas JSON, tuščias turinys arba netinkamas reikšmės tipas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "wrong-type-amount": {
+                    "summary": "Netinkamas lauko „amount“ tipas",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Neteisinga užklausa",
+                      "status": 400,
+                      "detail": "Užklausos nepavyko perskaityti. Patikrinkite JSON sintaksę ir laukų tipus.",
+                      "errors": {
+                        "amount": [
+                          "Lauko „amount“ reikšmė yra netinkamo tipo arba formato."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "bid-not-found": {
+                    "summary": "Statymo nėra šiame aukcione",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Statymas nerastas",
+                      "status": 404,
+                      "detail": "Aukcione 2 nėra statymo su ID 1.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Duomenys pažeidžia validacijos arba verslo taisykles.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "not-higher": {
+                    "summary": "Nauja suma ne didesnė už esamą",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Statymą galima tik padidinti",
+                      "status": 422,
+                      "detail": "Dabartinis statymas yra 25 500,00 €. Nauja suma turi būti didesnė.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  },
+                  "too-low": {
+                    "summary": "Per mažas padidinimas",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Per mažas statymas",
+                      "status": 422,
+                      "detail": "Mažiausia galima suma: 25 750,00 €.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  },
+                  "auction-ended": {
+                    "summary": "Aukcionas jau pasibaigęs",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Aukcionas pasibaigė",
+                      "status": 422,
+                      "detail": "Keisti statymą negalima – aukcionas jau pasibaigė, rezultatas galutinis.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Statymai"
+        ],
+        "summary": "Atšaukia (ištrina) statymą. Galima tik vykstant aukcionui.",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "description": "Kategorijos (kėbulo tipo) ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "auctionId",
+            "in": "path",
+            "description": "Aukciono ID. Aukcionas turi priklausyti nurodytai kategorijai.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "bidId",
+            "in": "path",
+            "description": "Statymo ID. Statymas turi priklausyti nurodytam aukcionui.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Resursas ištrintas. Atsakymas be turinio."
+          },
+          "404": {
+            "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "bid-not-found": {
+                    "summary": "Statymo nėra šiame aukcione",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Statymas nerastas",
+                      "status": 404,
+                      "detail": "Aukcione 2 nėra statymo su ID 1.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Duomenys pažeidžia validacijos arba verslo taisykles.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "auction-ended": {
+                    "summary": "Aukcionas jau pasibaigęs",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Aukcionas pasibaigė",
+                      "status": 422,
+                      "detail": "Atšaukti statymą negalima – aukcionas jau pasibaigė, rezultatas galutinis.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/categories": {
+      "get": {
+        "tags": [
+          "Kategorijos"
+        ],
+        "summary": "Kategorijų sąrašas su puslapiavimu ir paieška.",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "description": "Paieškos tekstas (neatsižvelgiama į didžiąsias / mažąsias raides).",
+            "schema": {
+              "maxLength": 100,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "description": "Puslapio numeris (nuo 1). Numatytasis – 1.",
+            "schema": {
+              "maximum": 100000,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "description": "Įrašų skaičius puslapyje (1–50). Numatytasis – 10.",
+            "schema": {
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sėkminga užklausa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResponseOfCategoryDto"
+                },
+                "examples": {
+                  "page": {
+                    "summary": "Pirmas puslapis (po 2 kategorijas)",
+                    "value": {
+                      "items": [
+                        {
+                          "id": 1,
+                          "name": "Sedanas",
+                          "description": "Keturių durų automobiliai su atskira bagažine. Patogūs kasdienėms kelionėms ir ilgiems atstumams.",
+                          "auctionCount": 2,
+                          "createdAt": "2026-09-14T12:00:00Z",
+                          "links": [
+                            {
+                              "rel": "self",
+                              "href": "/api/categories/1",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "update",
+                              "href": "/api/categories/1",
+                              "method": "PUT"
+                            },
+                            {
+                              "rel": "auctions",
+                              "href": "/api/categories/1/auctions",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "create-auction",
+                              "href": "/api/categories/1/auctions",
+                              "method": "POST"
+                            }
+                          ]
+                        },
+                        {
+                          "id": 2,
+                          "name": "Universalas",
+                          "description": "Automobiliai su ilgu stogu ir didele bagažine. Tinka šeimoms ir kelionėms su daug bagažo.",
+                          "auctionCount": 3,
+                          "createdAt": "2026-09-16T12:00:00Z",
+                          "links": [
+                            {
+                              "rel": "self",
+                              "href": "/api/categories/2",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "update",
+                              "href": "/api/categories/2",
+                              "method": "PUT"
+                            },
+                            {
+                              "rel": "auctions",
+                              "href": "/api/categories/2/auctions",
+                              "method": "GET"
+                            },
+                            {
+                              "rel": "create-auction",
+                              "href": "/api/categories/2/auctions",
+                              "method": "POST"
+                            }
+                          ]
+                        }
+                      ],
+                      "page": 1,
+                      "pageSize": 2,
+                      "totalCount": 6,
+                      "totalPages": 3,
+                      "links": [
+                        {
+                          "rel": "self",
+                          "href": "/api/categories?page=1&pageSize=2",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "first",
+                          "href": "/api/categories?page=1&pageSize=2",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "next",
+                          "href": "/api/categories?page=2&pageSize=2",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "last",
+                          "href": "/api/categories?page=3&pageSize=2",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "create",
+                          "href": "/api/categories",
+                          "method": "POST"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Užklausa sugadinta: neteisingas JSON, tuščias turinys arba netinkamas reikšmės tipas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "wrong-type-page": {
+                    "summary": "Netinkamas lauko „page“ tipas",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Neteisinga užklausa",
+                      "status": 400,
+                      "detail": "Užklausos nepavyko perskaityti. Patikrinkite JSON sintaksę ir laukų tipus.",
+                      "errors": {
+                        "page": [
+                          "Lauko „page“ reikšmė yra netinkamo tipo arba formato."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Duomenys pažeidžia validacijos arba verslo taisykles.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "page-size": {
+                    "summary": "Per didelis puslapio dydis (pageSize=51)",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Neteisingi duomenys",
+                      "status": 422,
+                      "detail": "Kai kurie laukai neatitinka reikalavimų. Žr. 'errors'.",
+                      "errors": {
+                        "pageSize": [
+                          "Puslapio dydis turi būti nuo 1 iki 50."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Kategorijos"
+        ],
+        "summary": "Sukuria naują kategoriją.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryRequest"
+              },
+              "examples": {
+                "pikapas": {
+                  "summary": "Nauja kategorija",
+                  "value": {
+                    "name": "Pikapas",
+                    "description": "Automobiliai su atvira krovinine dėže, dažnai su visų ratų pavara."
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Resursas sukurtas. Jo adresas grąžinamas Location antraštėje.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDto"
+                },
+                "examples": {
+                  "created": {
+                    "summary": "Kategorija sukurta",
+                    "value": {
+                      "id": 7,
+                      "name": "Pikapas",
+                      "description": "Automobiliai su atvira krovinine dėže, dažnai su visų ratų pavara.",
+                      "auctionCount": 0,
+                      "createdAt": "2026-11-13T12:00:00Z",
+                      "links": [
+                        {
+                          "rel": "self",
+                          "href": "/api/categories/7",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "update",
+                          "href": "/api/categories/7",
+                          "method": "PUT"
+                        },
+                        {
+                          "rel": "auctions",
+                          "href": "/api/categories/7/auctions",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "create-auction",
+                          "href": "/api/categories/7/auctions",
+                          "method": "POST"
+                        },
+                        {
+                          "rel": "delete",
+                          "href": "/api/categories/7",
+                          "method": "DELETE"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Užklausa sugadinta: neteisingas JSON, tuščias turinys arba netinkamas reikšmės tipas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "broken-json": {
+                    "summary": "Sugadintas JSON",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Neteisinga užklausa",
+                      "status": 400,
+                      "detail": "Užklausos nepavyko perskaityti. Patikrinkite JSON sintaksę ir laukų tipus.",
+                      "errors": {
+                        "body": [
+                          "Užklausos turinys tuščias arba nėra teisingas JSON."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konfliktas su esamais duomenimis: dublikatas arba susiję įrašai.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "duplicate": {
+                    "summary": "Toks pavadinimas jau yra",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "Kategorija jau egzistuoja",
+                      "status": 409,
+                      "detail": "Kategorija pavadinimu „sedanas“ jau yra.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Duomenys pažeidžia validacijos arba verslo taisykles.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "validation": {
+                    "summary": "Tušti laukai",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Neteisingi duomenys",
+                      "status": 422,
+                      "detail": "Kai kurie laukai neatitinka reikalavimų. Žr. 'errors'.",
+                      "errors": {
+                        "name": [
+                          "Pavadinimas privalomas.",
+                          "Pavadinimas turi būti nuo 2 iki 100 simbolių."
+                        ],
+                        "description": [
+                          "Aprašymas turi būti nuo 10 iki 1000 simbolių."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/categories/{categoryId}": {
+      "get": {
+        "tags": [
+          "Kategorijos"
+        ],
+        "summary": "Viena kategorija pagal ID.",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "description": "Kategorijos (kėbulo tipo) ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Sėkminga užklausa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDto"
+                },
+                "examples": {
+                  "category": {
+                    "summary": "Kategorija su 2 aukcionais (todėl be delete nuorodos)",
+                    "value": {
+                      "id": 1,
+                      "name": "Sedanas",
+                      "description": "Keturių durų automobiliai su atskira bagažine. Patogūs kasdienėms kelionėms ir ilgiems atstumams.",
+                      "auctionCount": 2,
+                      "createdAt": "2026-09-14T12:00:00Z",
+                      "links": [
+                        {
+                          "rel": "self",
+                          "href": "/api/categories/1",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "update",
+                          "href": "/api/categories/1",
+                          "method": "PUT"
+                        },
+                        {
+                          "rel": "auctions",
+                          "href": "/api/categories/1/auctions",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "create-auction",
+                          "href": "/api/categories/1/auctions",
+                          "method": "POST"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "category-not-found": {
+                    "summary": "Kategorija neegzistuoja",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Kategorija nerasta",
+                      "status": 404,
+                      "detail": "Kategorija su ID 99 neegzistuoja.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Kategorijos"
+        ],
+        "summary": "Atnaujina kategoriją (pakeičiami visi laukai).",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "description": "Kategorijos (kėbulo tipo) ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryRequest"
+              },
+              "examples": {
+                "update": {
+                  "summary": "Atnaujinta kategorija",
+                  "value": {
+                    "name": "Pikapai",
+                    "description": "Automobiliai su atvira krovinine dėže ir visų ratų pavara."
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Sėkminga užklausa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryDto"
+                },
+                "examples": {
+                  "updated": {
+                    "summary": "Kategorija atnaujinta",
+                    "value": {
+                      "id": 7,
+                      "name": "Pikapai",
+                      "description": "Automobiliai su atvira krovinine dėže ir visų ratų pavara.",
+                      "auctionCount": 0,
+                      "createdAt": "2026-11-13T12:00:00Z",
+                      "links": [
+                        {
+                          "rel": "self",
+                          "href": "/api/categories/7",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "update",
+                          "href": "/api/categories/7",
+                          "method": "PUT"
+                        },
+                        {
+                          "rel": "auctions",
+                          "href": "/api/categories/7/auctions",
+                          "method": "GET"
+                        },
+                        {
+                          "rel": "create-auction",
+                          "href": "/api/categories/7/auctions",
+                          "method": "POST"
+                        },
+                        {
+                          "rel": "delete",
+                          "href": "/api/categories/7",
+                          "method": "DELETE"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Užklausa sugadinta: neteisingas JSON, tuščias turinys arba netinkamas reikšmės tipas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "broken-json": {
+                    "summary": "Sugadintas JSON",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+                      "title": "Neteisinga užklausa",
+                      "status": 400,
+                      "detail": "Užklausos nepavyko perskaityti. Patikrinkite JSON sintaksę ir laukų tipus.",
+                      "errors": {
+                        "body": [
+                          "Užklausos turinys tuščias arba nėra teisingas JSON."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "category-not-found": {
+                    "summary": "Kategorija neegzistuoja",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Kategorija nerasta",
+                      "status": 404,
+                      "detail": "Kategorija su ID 99 neegzistuoja.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konfliktas su esamais duomenimis: dublikatas arba susiję įrašai.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "duplicate": {
+                    "summary": "Toks pavadinimas jau yra",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "Kategorija jau egzistuoja",
+                      "status": 409,
+                      "detail": "Kategorija pavadinimu „Sedanas“ jau yra.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Duomenys pažeidžia validacijos arba verslo taisykles.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "validation": {
+                    "summary": "Per trumpas aprašymas",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Neteisingi duomenys",
+                      "status": 422,
+                      "detail": "Kai kurie laukai neatitinka reikalavimų. Žr. 'errors'.",
+                      "errors": {
+                        "description": [
+                          "Aprašymas turi būti nuo 10 iki 1000 simbolių."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Kategorijos"
+        ],
+        "summary": "Ištrina kategoriją. Kategorijos, kurioje yra aukcionų, ištrinti negalima.",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "description": "Kategorijos (kėbulo tipo) ID.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Resursas ištrintas. Atsakymas be turinio."
+          },
+          "404": {
+            "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "category-not-found": {
+                    "summary": "Kategorija neegzistuoja",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.5",
+                      "title": "Kategorija nerasta",
+                      "status": 404,
+                      "detail": "Kategorija su ID 99 neegzistuoja.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konfliktas su esamais duomenimis: dublikatas arba susiję įrašai.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "has-auctions": {
+                    "summary": "Kategorijoje yra aukcionų",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "Kategorijos ištrinti negalima",
+                      "status": 409,
+                      "detail": "Kategorijoje yra aukcionų (iš viso: 2). Pirmiausia juos ištrinkite.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AuctionDto": {
+        "required": [
+          "id",
+          "categoryId",
+          "title",
+          "description",
+          "make",
+          "model",
+          "year",
+          "mileageKm",
+          "fuelType",
+          "transmission",
+          "engineCapacity",
+          "powerKw",
+          "color",
+          "vin",
+          "city",
+          "startingPrice",
+          "minIncrement",
+          "currentPrice",
+          "bidCount",
+          "startsAt",
+          "endsAt",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "Aukciono ID.",
+            "format": "int32"
+          },
+          "categoryId": {
+            "type": "integer",
+            "description": "Kategorijos (kėbulo tipo) ID.",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string",
+            "description": "Skelbimo pavadinimas."
+          },
+          "description": {
+            "type": "string",
+            "description": "Automobilio aprašymas."
+          },
+          "make": {
+            "type": "string",
+            "description": "Markė."
+          },
+          "model": {
+            "type": "string",
+            "description": "Modelis."
+          },
+          "year": {
+            "type": "integer",
+            "description": "Pagaminimo metai.",
+            "format": "int32"
+          },
+          "mileageKm": {
+            "type": "integer",
+            "description": "Rida, km.",
+            "format": "int32"
+          },
+          "fuelType": {
+            "description": "Kuro tipas.",
+            "$ref": "#/components/schemas/FuelType"
+          },
+          "transmission": {
+            "description": "Pavarų dėžės tipas.",
+            "$ref": "#/components/schemas/Transmission"
+          },
+          "engineCapacity": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Variklio tūris, l (elektromobiliams – null).",
+            "format": "double"
+          },
+          "powerKw": {
+            "type": "integer",
+            "description": "Galia, kW.",
+            "format": "int32"
+          },
+          "color": {
+            "type": "string",
+            "description": "Spalva."
+          },
+          "vin": {
+            "type": "string",
+            "description": "Automobilio identifikacinis numeris (17 simbolių)."
+          },
+          "city": {
+            "type": "string",
+            "description": "Miestas, kuriame galima apžiūrėti automobilį."
+          },
+          "startingPrice": {
+            "type": "number",
+            "description": "Pradinė kaina, €.",
+            "format": "double"
+          },
+          "minIncrement": {
+            "type": "number",
+            "description": "Mažiausias kainos padidinimas kitam statymui, €.",
+            "format": "double"
+          },
+          "currentPrice": {
+            "type": "number",
+            "description": "Dabartinė kaina: didžiausias statymas arba pradinė kaina, jei statymų dar nėra.",
+            "format": "double"
+          },
+          "bidCount": {
+            "type": "integer",
+            "description": "Statymų skaičius.",
+            "format": "int32"
+          },
+          "startsAt": {
+            "type": "string",
+            "description": "Aukciono pradžia (UTC).",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "description": "Aukciono pabaiga (UTC).",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "Kada aukcionas sukurtas (UTC).",
+            "format": "date-time"
+          },
+          "status": {
+            "description": "Būsena pagal dabartinį laiką: Upcoming, Active arba Ended.",
+            "$ref": "#/components/schemas/AuctionStatus"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkDto"
+            },
+            "description": "Hypermedia nuorodos: ką galima daryti su šiuo aukcionu (priklauso nuo būsenos)."
+          }
+        },
+        "description": "Automobilio aukcionas, kokį grąžina API."
+      },
+      "AuctionRequest": {
+        "required": [
+          "title",
+          "description",
+          "make",
+          "model",
+          "year",
+          "mileageKm",
+          "fuelType",
+          "transmission",
+          "powerKw",
+          "color",
+          "vin",
+          "city",
+          "startingPrice",
+          "minIncrement",
+          "startsAt",
+          "endsAt"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "maxLength": 200,
+            "minLength": 5,
+            "type": "string",
+            "description": "Skelbimo pavadinimas (5–200 simbolių), pvz., BMW 320d Touring M Sport."
+          },
+          "description": {
+            "maxLength": 2000,
+            "minLength": 10,
+            "type": "string",
+            "description": "Automobilio būklės, komplektacijos ir istorijos aprašymas (10–2000 simbolių)."
+          },
+          "make": {
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string",
+            "description": "Automobilio markė, pvz., BMW."
+          },
+          "model": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string",
+            "description": "Modelis, pvz., 320d Touring."
+          },
+          "year": {
+            "maximum": 2100,
+            "minimum": 1900,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Pagaminimo metai (ne vėlesni nei kiti metai).",
+            "format": "int32"
+          },
+          "mileageKm": {
+            "maximum": 2000000,
+            "minimum": 0,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Rida kilometrais.",
+            "format": "int32"
+          },
+          "fuelType": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Kuro tipas.",
+                "$ref": "#/components/schemas/FuelType"
+              }
+            ]
+          },
+          "transmission": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Pavarų dėžės tipas.",
+                "$ref": "#/components/schemas/Transmission"
+              }
+            ]
+          },
+          "engineCapacity": {
+            "maximum": 10,
+            "minimum": 0.5,
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Variklio tūris litrais. Privalomas, išskyrus elektromobilius (jiems – null).",
+            "format": "double"
+          },
+          "powerKw": {
+            "maximum": 2000,
+            "minimum": 1,
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Variklio galia kilovatais.",
+            "format": "int32"
+          },
+          "color": {
+            "maxLength": 50,
+            "minLength": 0,
+            "type": "string",
+            "description": "Kėbulo spalva."
+          },
+          "vin": {
+            "pattern": "^[A-HJ-NPR-Za-hj-npr-z0-9]{17}$",
+            "type": "string",
+            "description": "Identifikacinis numeris: 17 simbolių be raidžių I, O, Q (ISO 3779).\r\nUnikalus – tas pats automobilis negali būti dviejuose aukcionuose."
+          },
+          "city": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string",
+            "description": "Miestas, kuriame galima apžiūrėti automobilį."
+          },
+          "startingPrice": {
+            "maximum": 10000000,
+            "minimum": 1,
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Pradinė kaina, €. Pirmasis statymas turi būti ne mažesnis. Jei yra statymų – keisti negalima.",
+            "format": "double"
+          },
+          "minIncrement": {
+            "maximum": 1000000,
+            "minimum": 1,
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Mažiausias kainos padidinimas kitam statymui, €. Jei yra statymų – keisti negalima.",
+            "format": "double"
+          },
+          "startsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Aukciono pradžia (ISO 8601, pvz., 2026-11-20T10:00:00Z).",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Aukciono pabaiga. Turi būti ateityje ir vėliau nei pradžia.",
+            "format": "date-time"
+          }
+        },
+        "description": "Aukciono duomenys kūrimui (POST) ir atnaujinimui (PUT)."
+      },
+      "AuctionStatus": {
+        "enum": [
+          "Upcoming",
+          "Active",
+          "Ended"
+        ],
+        "description": "Aukciono būsena, apskaičiuojama pagal pradžios ir pabaigos laiką."
+      },
+      "AuctionSummaryDto": {
+        "required": [
+          "auction",
+          "category",
+          "currentPrice",
+          "nextMinimumBid",
+          "bidCount",
+          "uniqueBidders",
+          "leadingBid",
+          "winner",
+          "timeRemaining",
+          "recentBids",
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "auction": {
+            "$ref": "#/components/schemas/AuctionDto"
+          },
+          "category": {
+            "$ref": "#/components/schemas/CategoryReferenceDto"
+          },
+          "currentPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "nextMinimumBid": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "bidCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "uniqueBidders": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "leadingBid": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BidDto"
+              }
+            ]
+          },
+          "winner": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/BidDto"
+              }
+            ]
+          },
+          "timeRemaining": {
+            "type": "string"
+          },
+          "recentBids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BidDto"
+            }
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkDto"
+            }
+          }
+        },
+        "description": "Aukciono suvestinė – resursas, sudarytas iš visų trijų esybių (kategorija, aukcionas, statymai).\r\nSkirta aukciono puslapiui: viena užklausa grąžina viską, ko reikia jį parodyti."
+      },
+      "BidDto": {
+        "required": [
+          "id",
+          "auctionId",
+          "amount",
+          "bidderName",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "auctionId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "amount": {
+            "type": "number",
+            "format": "double"
+          },
+          "bidderName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkDto"
+            }
+          }
+        },
+        "description": "Statymas, kokį grąžina API."
+      },
+      "CategoryDto": {
+        "required": [
+          "id",
+          "name",
+          "description",
+          "auctionCount",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "auctionCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkDto"
+            }
+          }
+        },
+        "description": "Kategorija, kokią grąžina API."
+      },
+      "CategoryReferenceDto": {
+        "required": [
+          "id",
+          "name",
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkDto"
+            }
+          }
+        },
+        "description": "Trumpa kategorijos informacija, įdedama į kitus resursus."
+      },
+      "CategoryRequest": {
+        "required": [
+          "name",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 2,
+            "type": "string",
+            "description": "Kategorijos pavadinimas (unikalus, 2–100 simbolių), pvz., Sedanas."
+          },
+          "description": {
+            "maxLength": 1000,
+            "minLength": 10,
+            "type": "string",
+            "description": "Kategorijos aprašymas (10–1000 simbolių)."
+          }
+        },
+        "description": "Kategorijos duomenys kūrimui (POST) ir atnaujinimui (PUT)."
+      },
+      "CreateBidRequest": {
+        "required": [
+          "amount",
+          "bidderName"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "maximum": 100000000,
+            "minimum": 1,
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Statymo suma, €. Turi būti ne mažesnė nei dabartinė kaina + minimalus žingsnis (pirmasis – ne mažesnis nei pradinė kaina).",
+            "format": "double"
+          },
+          "bidderName": {
+            "maxLength": 100,
+            "minLength": 2,
+            "type": "string",
+            "description": "Statytojo vardas. Pirmaujantis statytojas negali perstatyti pats savęs."
+          }
+        },
+        "description": "Naujo statymo duomenys (POST)."
+      },
+      "FuelType": {
+        "enum": [
+          "Petrol",
+          "Diesel",
+          "Hybrid",
+          "PluginHybrid",
+          "Electric",
+          "Lpg"
+        ],
+        "description": "Kuro tipas. DB saugomas kaip tekstas (pvz., \"Diesel\")."
+      },
+      "LinkDto": {
+        "required": [
+          "rel",
+          "href",
+          "method"
+        ],
+        "type": "object",
+        "properties": {
+          "rel": {
+            "type": "string",
+            "description": "Nuorodos paskirtis, pvz., \"self\", \"update\", \"bids\", \"next\"."
+          },
+          "href": {
+            "type": "string",
+            "description": "Resurso adresas."
+          },
+          "method": {
+            "type": "string",
+            "description": "HTTP metodas, kurį reikia naudoti."
+          }
+        },
+        "description": "Hypermedia nuoroda (HATEOAS): ką klientas gali daryti toliau su šiuo resursu."
+      },
+      "PagedResponseOfAuctionDto": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "totalPages",
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuctionDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkDto"
+            }
+          }
+        },
+        "description": "Vienas sąrašo puslapis su informacija apie visus puslapius ir navigacijos nuorodomis."
+      },
+      "PagedResponseOfBidDto": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "totalPages",
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BidDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkDto"
+            }
+          }
+        },
+        "description": "Vienas sąrašo puslapis su informacija apie visus puslapius ir navigacijos nuorodomis."
+      },
+      "PagedResponseOfCategoryDto": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "totalPages",
+          "links"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CategoryDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalPages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LinkDto"
+            }
+          }
+        },
+        "description": "Vienas sąrašo puslapis su informacija apie visus puslapius ir navigacijos nuorodomis."
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "Transmission": {
+        "enum": [
+          "Manual",
+          "Automatic"
+        ],
+        "description": "Pavarų dėžės tipas. DB saugomas kaip tekstas (pvz., \"Automatic\")."
+      },
+      "UpdateBidRequest": {
+        "required": [
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "amount": {
+            "maximum": 100000000,
+            "minimum": 1,
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Nauja suma, €. Turi būti didesnė už esamą ir ne mažesnė nei didžiausias aukciono statymas + minimalus žingsnis.",
+            "format": "double"
+          }
+        },
+        "description": "Statymo atnaujinimas (PUT) – keičiama tik suma, statytojas lieka tas pats."
+      },
+      "ValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Kategorijos",
+      "description": "Automobilių kategorijos pagal kėbulo tipą (Sedanas, Universalas, ...)."
+    },
+    {
+      "name": "Aukcionai",
+      "description": "Automobilių aukcionai kategorijoje ir aukciono suvestinė."
+    },
+    {
+      "name": "Statymai",
+      "description": "Aukciono statymai. Statyti, keisti ir atšaukti galima tik vykstant aukcionui."
+    }
+  ]
+}

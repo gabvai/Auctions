@@ -18,15 +18,16 @@ namespace AuctionApi.Controllers;
 ///  • pirmaujantis statytojas negali perstatyti pats savęs nauju statymu;
 ///  • esamą statymą galima tik padidinti.
 /// </summary>
+[Tags("Statymai")]
 [Route("api/categories/{categoryId:int}/auctions/{auctionId:int}/bids")]
 public class BidsController(AuctionDbContext db) : ApiControllerBase
 {
     /// <summary>Aukciono statymų sąrašas (didžiausias statymas pirmas) su puslapiavimu ir filtrais.</summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesValidationProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
+    [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<PagedResponse<BidDto>>> GetAll(int categoryId, int auctionId, [FromQuery] BidQuery query)
     {
         var auction = await FindAuction(categoryId, auctionId);
@@ -78,7 +79,7 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
     /// <summary>Vienas statymas pagal ID.</summary>
     [HttpGet("{bidId:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<BidDto>> GetById(int categoryId, int auctionId, int bidId)
     {
         var bid = await FindBid(categoryId, auctionId, bidId);
@@ -91,9 +92,9 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
     /// <summary>Atlieka naują statymą aukcione.</summary>
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesValidationProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
+    [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<BidDto>> Create(int categoryId, int auctionId, CreateBidRequest request)
     {
         var auction = await FindAuction(categoryId, auctionId);
@@ -146,9 +147,9 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
     /// <summary>Padidina statymo sumą.</summary>
     [HttpPut("{bidId:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesValidationProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
+    [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<BidDto>> Update(int categoryId, int auctionId, int bidId, UpdateBidRequest request)
     {
         var bid = await FindBid(categoryId, auctionId, bidId);
@@ -188,8 +189,8 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
     /// <summary>Atšaukia (ištrina) statymą. Galima tik vykstant aukcionui.</summary>
     [HttpDelete("{bidId:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
+    [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Delete(int categoryId, int auctionId, int bidId)
     {
         var bid = await FindBid(categoryId, auctionId, bidId);

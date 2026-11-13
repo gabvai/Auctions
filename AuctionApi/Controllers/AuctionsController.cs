@@ -11,15 +11,16 @@ namespace AuctionApi.Controllers;
 /// Automobilių aukcionai konkrečioje kategorijoje.
 /// Visi keliai prasideda kategorija – aukcionas pasiekiamas tik per savo kategoriją (scoping).
 /// </summary>
+[Tags("Aukcionai")]
 [Route("api/categories/{categoryId:int}/auctions")]
 public class AuctionsController(AuctionDbContext db) : ApiControllerBase
 {
     /// <summary>Kategorijos aukcionų sąrašas su puslapiavimu, filtrais ir rikiavimu.</summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesValidationProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
+    [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<PagedResponse<AuctionDto>>> GetAll(int categoryId, [FromQuery] AuctionQuery query)
     {
         if (!await CategoryExists(categoryId))
@@ -128,7 +129,7 @@ public class AuctionsController(AuctionDbContext db) : ApiControllerBase
     /// <summary>Vienas aukcionas pagal ID.</summary>
     [HttpGet("{auctionId:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<AuctionDto>> GetById(int categoryId, int auctionId)
     {
         var auction = await FindDto(categoryId, auctionId);
@@ -141,7 +142,7 @@ public class AuctionsController(AuctionDbContext db) : ApiControllerBase
     /// </summary>
     [HttpGet("{auctionId:int}/summary")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
     public async Task<ActionResult<AuctionSummaryDto>> GetSummary(int categoryId, int auctionId)
     {
         var auction = await FindDto(categoryId, auctionId);
@@ -191,10 +192,7 @@ public class AuctionsController(AuctionDbContext db) : ApiControllerBase
             Winner: status == AuctionStatus.Ended ? highestDto : null,
             TimeRemaining: DescribeTime(auction, DateTime.UtcNow),
             RecentBids: recentBids.Select(b => BidWithLinks(b, categoryId, status)).ToList(),
-            Links: ApiLinks.ForAuction(categoryId, auctionId, status)
-                .Select(l => l.Rel == "self" ? l with { Rel = "auction" } : l)
-                .Prepend(new LinkDto("self", ApiLinks.Summary(categoryId, auctionId), "GET"))
-                .ToList());
+            Links: ApiLinks.ForSummary(categoryId, auctionId, status));
 
         return Ok(summary);
     }
@@ -202,10 +200,10 @@ public class AuctionsController(AuctionDbContext db) : ApiControllerBase
     /// <summary>Sukuria naują aukcioną kategorijoje.</summary>
     [HttpPost]
     [ProducesResponseType(StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesValidationProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
+    [ProducesProblem(StatusCodes.Status409Conflict)]
+    [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<AuctionDto>> Create(int categoryId, AuctionRequest request)
     {
         if (!await CategoryExists(categoryId))
@@ -231,10 +229,10 @@ public class AuctionsController(AuctionDbContext db) : ApiControllerBase
     /// <summary>Atnaujina aukcioną (pakeičiami visi laukai).</summary>
     [HttpPut("{auctionId:int}")]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status409Conflict)]
-    [ProducesResponseType(StatusCodes.Status422UnprocessableEntity)]
+    [ProducesValidationProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
+    [ProducesProblem(StatusCodes.Status409Conflict)]
+    [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<AuctionDto>> Update(int categoryId, int auctionId, AuctionRequest request)
     {
         var auction = await db.Auctions.FirstOrDefaultAsync(a => a.Id == auctionId && a.CategoryId == categoryId);
@@ -275,7 +273,7 @@ public class AuctionsController(AuctionDbContext db) : ApiControllerBase
     /// <summary>Ištrina aukcioną kartu su visais jo statymais.</summary>
     [HttpDelete("{auctionId:int}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesProblem(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int categoryId, int auctionId)
     {
         var auction = await db.Auctions.FirstOrDefaultAsync(a => a.Id == auctionId && a.CategoryId == categoryId);

@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using AuctionApi.Data;
 using AuctionApi.Infrastructure;
+using AuctionApi.Infrastructure.OpenApi;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ModelBinding.Metadata;
 using Microsoft.EntityFrameworkCore;
@@ -15,9 +16,17 @@ builder.Services.AddControllers(options =>
         options.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider());
         ValidationResponses.ConfigureMessages(options.ModelBindingMessageProvider);
     })
-    .AddJsonOptions(options => options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        // Skaičiai turi būti skaičiai: "year": "2020" (tekstas) laikomas klaida (400)
+        options.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+    });
 builder.Services.ConfigureHttpJsonOptions(options =>
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+{
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+});
 
 // Validacijos klaidos: 400 – sugadinta užklausa, 422 – netinkamos reikšmės
 builder.Services.Configure<ApiBehaviorOptions>(options =>
@@ -28,7 +37,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 // OpenAPI specifikacijos generavimas (pasiekiama adresu /openapi/v1.json)
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options => OpenApiSetup.Configure(options));
 
 // Duomenų bazė: PostgreSQL per EF Core.
 // Prisijungimo eilutė imama iš appsettings.json, o slaptažodis – iš user-secrets.
