@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
 
@@ -25,6 +26,8 @@ public static class OpenApiSetup
         ["201"] = "Resursas sukurtas. Jo adresas grąžinamas Location antraštėje.",
         ["204"] = "Resursas ištrintas. Atsakymas be turinio.",
         ["400"] = "Užklausa sugadinta: neteisingas JSON, tuščias turinys arba netinkamas reikšmės tipas.",
+        ["401"] = "Neautentifikuota: nėra žetono, jis neteisingas arba pasibaigęs (prisijungimo metu – neteisingi duomenys).",
+        ["403"] = "Prieiga draudžiama: rolė neturi teisės arba resursas priklauso kitam naudotojui.",
         ["404"] = "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
         ["409"] = "Konfliktas su esamais duomenimis: dublikatas arba susiję įrašai.",
         ["422"] = "Duomenys pažeidžia validacijos arba verslo taisykles.",
@@ -71,13 +74,35 @@ public static class OpenApiSetup
                     **Sąrašai** grąžinami puslapiais (`page`, `pageSize`) ir turi filtrus.
                     **Kiekvienas resursas** turi `links` – nuorodas į galimus tolesnius veiksmus (HATEOAS).
 
+                    **Autentifikacija – JWT.** Prisijunkite `POST /api/auth/login` ir gautą `accessToken`
+                    siųskite antraštėje `Authorization: Bearer <žetonas>` (Swagger UI – mygtukas **Authorize**).
+                    Žetone saugomas naudotojo ID (`sub`), vardas (`name`) ir **rolė** (`role`).
+
+                    | Rolė | Ką gali |
+                    |---|---|
+                    | Svečias (be žetono) | Skaityti viską (GET), registruotis, prisijungti |
+                    | Member (narys) | Kurti aukcionus ir keisti / trinti **savo**; statyti kitų aukcionuose, didinti / atšaukti **savo** statymus |
+                    | Admin | Kurti / keisti / trinti kategorijas; keisti / trinti **bet kurį** aukcioną; atšaukti bet kurį statymą |
+
                     **Klaidos** grąžinamos `application/problem+json` formatu (RFC 9457):
-                    400 – sugadinta užklausa, 404 – nerasta, 409 – konfliktas, 422 – netinkami duomenys.
+                    400 – sugadinta užklausa, 401 – neprisijungta, 403 – neleidžiama, 404 – nerasta,
+                    409 – konfliktas, 422 – netinkami duomenys.
                     """,
+            };
+
+            document.Components ??= new OpenApiComponents();
+            document.Components.SecuritySchemes ??= new Dictionary<string, IOpenApiSecurityScheme>();
+            document.Components.SecuritySchemes[BearerScheme] = new OpenApiSecurityScheme
+            {
+                Type = SecuritySchemeType.Http,
+                Scheme = "bearer",
+                BearerFormat = "JWT",
+                Description = "JWT žetonas iš POST /api/auth/login (įveskite tik patį žetoną, be žodžio Bearer).",
             };
 
             document.Tags = new HashSet<OpenApiTag>
             {
+                new() { Name = "Autentifikacija", Description = "Registracija, prisijungimas (JWT žetonas) ir prisijungusio naudotojo informacija." },
                 new() { Name = "Kategorijos", Description = "Automobilių kategorijos pagal kėbulo tipą (Sedanas, Universalas, ...)." },
                 new() { Name = "Aukcionai", Description = "Automobilių aukcionai kategorijoje ir aukciono suvestinė." },
                 new() { Name = "Statymai", Description = "Aukciono statymai. Statyti, keisti ir atšaukti galima tik vykstant aukcionui." },
@@ -89,6 +114,7 @@ public static class OpenApiSetup
         options.AddOperationTransformer((operation, context, _) =>
         {
             KeepOnlyJsonContent(operation);
+            AddSecurity(operation, context);
             DescribeResponses(operation);
             DescribeParameters(operation);
 
@@ -100,6 +126,34 @@ public static class OpenApiSetup
 
             return Task.CompletedTask;
         });
+    }
+
+    private const string BearerScheme = "Bearer";
+
+    // Metodams su [Authorize] (ir be [AllowAnonymous]) pažymima, kad reikia JWT žetono –
+    // Swagger UI prie jų rodo spynelę ir siunčia Authorization antraštę
+    private static void AddSecurity(OpenApiOperation operation, OpenApiOperationTransformerContext context)
+    {
+        var metadata = context.Description.ActionDescriptor.EndpointMetadata;
+        if (!metadata.OfType<IAuthorizeData>().Any() || metadata.OfType<IAllowAnonymous>().Any())
+        {
+            return;
+        }
+
+        var roles = metadata.OfType<IAuthorizeData>()
+            .Select(a => a.Roles)
+            .FirstOrDefault(r => !string.IsNullOrEmpty(r));
+
+        var who = roles is null ? "bet kuris prisijungęs naudotojas" : $"tik rolė: {roles}";
+        operation.Description = $"🔒 Reikia JWT žetono – {who}.";
+
+        operation.Security =
+        [
+            new OpenApiSecurityRequirement
+            {
+                [new OpenApiSecuritySchemeReference(BearerScheme, context.Document)] = [],
+            },
+        ];
     }
 
     // API grąžina tik JSON, todėl iš aprašo pašaliname text/plain, text/json ir pan.

@@ -24,6 +24,8 @@ public static class Mappings
         query.Select(a => new AuctionDto(
             a.Id,
             a.CategoryId,
+            a.SellerId,
+            a.Seller.UserName,
             a.Title,
             a.Description,
             a.Make,
@@ -45,9 +47,10 @@ public static class Mappings
             a.EndsAt,
             a.CreatedAt));
 
-    public static Auction ToEntity(this AuctionRequest request, int categoryId) => new()
+    public static Auction ToEntity(this AuctionRequest request, int categoryId, int sellerId) => new()
     {
         CategoryId = categoryId,
+        SellerId = sellerId,
         Title = request.Title.Trim(),
         Description = request.Description.Trim(),
         Make = request.Make.Trim(),
@@ -91,6 +94,12 @@ public static class Mappings
 
     // ---------- Statymai ----------
 
+    /// <summary>Statymo DTO. Statymas turi būti įkeltas kartu su naudotoju (Include(b => b.User)).</summary>
     public static BidDto ToDto(this Bid bid) =>
-        new(bid.Id, bid.AuctionId, bid.Amount, bid.BidderName, bid.CreatedAt);
+        new(bid.Id, bid.AuctionId, bid.Amount, bid.UserId, bid.User.UserName, bid.CreatedAt);
+
+    // ---------- Naudotojai ----------
+
+    public static UserDto ToDto(this User user) =>
+        new(user.Id, user.UserName, user.Email, user.Role, user.CreatedAt);
 }

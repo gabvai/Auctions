@@ -106,10 +106,11 @@ public static class OpenApiExamples
     // ---------- Aukcionai ----------
 
     private static readonly AuctionDto Audi = new AuctionDto(
-        1, 1, "Audi A6 45 TDI quattro",
+        1, 1, SellerId: 15, SellerName: "greta.p", Title: "Audi A6 45 TDI quattro", Description:
         "Pirmas savininkas Lietuvoje, visa serviso istorija pas oficialų atstovą. Matrix LED žibintai, odinis salonas, šildomos sėdynės.",
-        "Audi", "A6", 2020, 118_000, FuelType.Diesel, Transmission.Automatic, 3.0m, 170, "Juoda",
-        "WAUZZZF27LN012345", "Vilnius",
+        Make: "Audi", Model: "A6", Year: 2020, MileageKm: 118_000, FuelType: FuelType.Diesel,
+        Transmission: Transmission.Automatic, EngineCapacity: 3.0m, PowerKw: 170, Color: "Juoda",
+        Vin: "WAUZZZF27LN012345", City: "Vilnius",
         StartingPrice: 24_000m, MinIncrement: 250m, CurrentPrice: 25_500m, BidCount: 4,
         StartsAt: Now.AddDays(-5), EndsAt: Now.AddDays(9), CreatedAt: Now.AddDays(-6))
     {
@@ -138,7 +139,7 @@ public static class OpenApiExamples
     };
 
     private static readonly AuctionDto Ford = new AuctionDto(
-        13, 3, FordRequest.Title, FordRequest.Description, "Ford", "Ranger", 2021, 83_000,
+        13, 3, 15, "greta.p", FordRequest.Title, FordRequest.Description, "Ford", "Ranger", 2021, 83_000,
         FuelType.Diesel, Transmission.Automatic, 2.0m, 157, "Oranžinė", "WF0RXXTTGRMA12345", "Alytus",
         StartingPrice: 26_000m, MinIncrement: 250m, CurrentPrice: 26_000m, BidCount: 0,
         StartsAt: Now, EndsAt: Now.AddDays(7), CreatedAt: Now)
@@ -159,15 +160,20 @@ public static class OpenApiExamples
 
     // ---------- Statymai ----------
 
-    private static BidDto Bid(int id, decimal amount, string bidder, int daysAgo) =>
-        new BidDto(id, 1, amount, bidder, Now.AddDays(-daysAgo)) { Links = ApiLinks.ForBid(1, 1, id, AuctionStatus.Active) };
+    private static BidDto Bid(int id, decimal amount, int bidderId, string bidder, int daysAgo) =>
+        new BidDto(id, 1, amount, bidderId, bidder, Now.AddDays(-daysAgo)) { Links = ApiLinks.ForBid(1, 1, id, AuctionStatus.Active) };
 
-    private static readonly BidDto DariusBid = Bid(4, 25_500m, "Darius P.", 1);
-    private static readonly BidDto TomasBid = Bid(3, 25_000m, "Tomas K.", 2);
-    private static readonly BidDto IevaNewBid = Bid(28, 25_750m, "Ieva M.", 0);
+    private static readonly BidDto DariusBid = Bid(4, 25_500m, 4, "darius.p", 1);
+    private static readonly BidDto TomasBid = Bid(3, 25_000m, 2, "tomas.k", 2);
+    private static readonly BidDto IevaNewBid = Bid(28, 25_750m, 3, "ieva.m", 0);
 
     private static readonly Example BidTooLow = new("too-low", "Per mažas statymas",
         Problem(422, "Per mažas statymas", "Mažiausia galima suma: 25 750,00 €."));
+
+    // ---------- Autentifikacija ----------
+
+    private static readonly Example NoToken = new("no-token", "Nėra žetono arba jis neteisingas",
+        Problem(401, "Neautentifikuota", "Šiam veiksmui reikia prisijungti. Siųskite antraštę Authorization: Bearer <žetonas>."));
 
     // ---------- Sąrašų puslapiai ----------
 
@@ -187,6 +193,54 @@ public static class OpenApiExamples
 
     public static readonly Dictionary<string, OperationExamples> ByOperation = new()
     {
+        // ===== Autentifikacija =====
+
+        ["POST api/auth/register"] = new()
+        {
+            Request = [new("register", "Naujas naudotojas", new RegisterRequest
+            {
+                UserName = "jurgis.b",
+                Email = "jurgis.b@pastas.lt",
+                Password = "Slaptas123",
+            })],
+            Responses =
+            {
+                ["201"] = [new("created", "Užregistruotas (rolė visada Member)",
+                    new UserDto(17, "jurgis.b", "jurgis.b@pastas.lt", UserRole.Member, Now))],
+                ["409"] = [new("taken", "Vardas užimtas",
+                    Problem(409, "Vardas užimtas", "Naudotojas „jurgis.b“ jau egzistuoja."))],
+                ["422"] = [new("validation", "Netinkami laukai", Validation(422, new()
+                {
+                    ["email"] = ["Neteisingas el. pašto adresas."],
+                    ["password"] = ["Slaptažodis turi būti nuo 8 iki 100 simbolių."],
+                }))],
+            },
+        },
+        ["POST api/auth/login"] = new()
+        {
+            Request =
+            [
+                new("member", "Narys (statytojas)", new LoginRequest { UserName = "ieva.m", Password = "Narys123!" }),
+                new("admin", "Administratorius", new LoginRequest { UserName = "admin", Password = "Admin123!" }),
+            ],
+            Responses =
+            {
+                ["200"] = [new("token", "Prisijungta – žetone saugoma rolė (role: Member)", new TokenResponse(
+                    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzIiwibmFtZSI6ImlldmEubSIsInJvbGUiOiJNZW1iZXIifQ.…",
+                    "Bearer", Now.AddHours(1), new UserDto(3, "ieva.m", "ieva.m@aukcionai.lt", UserRole.Member, Now.AddDays(-90))))],
+                ["401"] = [new("wrong", "Neteisingas vardas arba slaptažodis",
+                    Problem(401, "Neteisingi prisijungimo duomenys", "Neteisingas naudotojo vardas arba slaptažodis."))],
+            },
+        },
+        ["GET api/auth/me"] = new()
+        {
+            Responses =
+            {
+                ["200"] = [new("me", "Prisijungęs naudotojas", new UserDto(3, "ieva.m", "ieva.m@aukcionai.lt", UserRole.Member, Now.AddDays(-90)))],
+                ["401"] = [NoToken],
+            },
+        },
+
         // ===== Kategorijos =====
 
         ["GET api/categories"] = new()
@@ -383,7 +437,7 @@ public static class OpenApiExamples
         ["POST api/categories/{categoryId}/auctions/{auctionId}/bids"] = new()
         {
             Request = [new("bid", "Naujas statymas (dabartinė kaina 25 500 €, žingsnis 250 €)",
-                new CreateBidRequest { Amount = 25_750m, BidderName = "Ieva M." })],
+                new CreateBidRequest { Amount = 25_750m })],
             Responses =
             {
                 ["201"] = [new("created", "Statymas priimtas", IevaNewBid)],
@@ -392,14 +446,13 @@ public static class OpenApiExamples
                 ["422"] = [
                     BidTooLow,
                     new("already-leading", "Pirmaujantis statytojas perstato save",
-                        Problem(422, "Jūs jau pirmaujate", "Darius P. jau turi didžiausią statymą (25 500,00 €). Padidinkite esamą statymą (PUT).")),
+                        Problem(422, "Jūs jau pirmaujate", "Jūs jau turite didžiausią statymą (25 500,00 €). Padidinkite esamą statymą (PUT).")),
                     AuctionEnded,
                     new("upcoming", "Aukcionas dar neprasidėjęs",
                         Problem(422, "Aukcionas dar neprasidėjo", "Statyti galima tik prasidėjus aukcionui.")),
                     new("validation", "Netinkami laukai", Validation(422, new()
                     {
                         ["amount"] = ["Suma turi būti nuo 1 iki 100 000 000 €."],
-                        ["bidderName"] = ["Statytojo vardas privalomas."],
                     })),
                 ],
             },

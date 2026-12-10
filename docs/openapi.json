@@ -2,7 +2,7 @@
   "openapi": "3.1.1",
   "info": {
     "title": "Automobilių aukcionų API",
-    "description": "REST API automobilių aukcionams.\n\n**Hierarchija:** Kategorija (kėbulo tipas) → Aukcionas (automobilis) → Statymas.\nKiekvienas resursas pasiekiamas tik per savo tėvinį resursą, pvz.\n`/api/categories/1/auctions/1/bids/4`. Jei grandinė neteisinga – grąžinamas 404.\n\n**Sąrašai** grąžinami puslapiais (`page`, `pageSize`) ir turi filtrus.\n**Kiekvienas resursas** turi `links` – nuorodas į galimus tolesnius veiksmus (HATEOAS).\n\n**Klaidos** grąžinamos `application/problem+json` formatu (RFC 9457):\n400 – sugadinta užklausa, 404 – nerasta, 409 – konfliktas, 422 – netinkami duomenys.",
+    "description": "REST API automobilių aukcionams.\n\n**Hierarchija:** Kategorija (kėbulo tipas) → Aukcionas (automobilis) → Statymas.\nKiekvienas resursas pasiekiamas tik per savo tėvinį resursą, pvz.\n`/api/categories/1/auctions/1/bids/4`. Jei grandinė neteisinga – grąžinamas 404.\n\n**Sąrašai** grąžinami puslapiais (`page`, `pageSize`) ir turi filtrus.\n**Kiekvienas resursas** turi `links` – nuorodas į galimus tolesnius veiksmus (HATEOAS).\n\n**Autentifikacija – JWT.** Prisijunkite `POST /api/auth/login` ir gautą `accessToken`\nsiųskite antraštėje `Authorization: Bearer <žetonas>` (Swagger UI – mygtukas **Authorize**).\nŽetone saugomas naudotojo ID (`sub`), vardas (`name`) ir **rolė** (`role`).\n\n| Rolė | Ką gali |\n|---|---|\n| Svečias (be žetono) | Skaityti viską (GET), registruotis, prisijungti |\n| Member (narys) | Kurti aukcionus ir keisti / trinti **savo**; statyti kitų aukcionuose, didinti / atšaukti **savo** statymus |\n| Admin | Kurti / keisti / trinti kategorijas; keisti / trinti **bet kurį** aukcioną; atšaukti bet kurį statymą |\n\n**Klaidos** grąžinamos `application/problem+json` formatu (RFC 9457):\n400 – sugadinta užklausa, 401 – neprisijungta, 403 – neleidžiama, 404 – nerasta,\n409 – konfliktas, 422 – netinkami duomenys.",
     "version": "v1"
   },
   "servers": [
@@ -175,6 +175,8 @@
                         {
                           "id": 1,
                           "categoryId": 1,
+                          "sellerId": 15,
+                          "sellerName": "greta.p",
                           "title": "Audi A6 45 TDI quattro",
                           "description": "Pirmas savininkas Lietuvoje, visa serviso istorija pas oficialų atstovą. Matrix LED žibintai, odinis salonas, šildomos sėdynės.",
                           "make": "Audi",
@@ -192,9 +194,9 @@
                           "minIncrement": 250,
                           "currentPrice": 25500,
                           "bidCount": 4,
-                          "startsAt": "2026-11-08T12:00:00Z",
-                          "endsAt": "2026-11-22T12:00:00Z",
-                          "createdAt": "2026-11-07T12:00:00Z",
+                          "startsAt": "2026-12-05T12:00:00Z",
+                          "endsAt": "2026-12-19T12:00:00Z",
+                          "createdAt": "2026-12-04T12:00:00Z",
                           "status": "Active",
                           "links": [
                             {
@@ -364,7 +366,8 @@
         "tags": [
           "Aukcionai"
         ],
-        "summary": "Sukuria naują aukcioną kategorijoje.",
+        "summary": "Sukuria naują aukcioną kategorijoje. Pardavėju tampa prisijungęs naudotojas.",
+        "description": "🔒 Reikia JWT žetono – bet kuris prisijungęs naudotojas.",
         "parameters": [
           {
             "name": "categoryId",
@@ -402,8 +405,8 @@
                     "city": "Alytus",
                     "startingPrice": 26000,
                     "minIncrement": 250,
-                    "startsAt": "2026-11-13T12:00:00+00:00",
-                    "endsAt": "2026-11-20T12:00:00+00:00"
+                    "startsAt": "2026-12-10T12:00:00+00:00",
+                    "endsAt": "2026-12-17T12:00:00+00:00"
                   }
                 }
               }
@@ -425,6 +428,8 @@
                     "value": {
                       "id": 13,
                       "categoryId": 3,
+                      "sellerId": 15,
+                      "sellerName": "greta.p",
                       "title": "Ford Ranger 2.0 EcoBlue Wildtrak",
                       "description": "Pikapas su keturių ratų pavara, krovinių dėžės dangčiu ir kabliu priekabai.",
                       "make": "Ford",
@@ -442,10 +447,10 @@
                       "minIncrement": 250,
                       "currentPrice": 26000,
                       "bidCount": 0,
-                      "startsAt": "2026-11-13T12:00:00Z",
-                      "endsAt": "2026-11-20T12:00:00Z",
-                      "createdAt": "2026-11-13T12:00:00Z",
-                      "status": "Upcoming",
+                      "startsAt": "2026-12-10T12:00:00Z",
+                      "endsAt": "2026-12-17T12:00:00Z",
+                      "createdAt": "2026-12-10T12:00:00Z",
+                      "status": "Active",
                       "links": [
                         {
                           "rel": "self",
@@ -531,6 +536,16 @@
               }
             }
           },
+          "401": {
+            "description": "Neautentifikuota: nėra žetono, jis neteisingas arba pasibaigęs (prisijungimo metu – neteisingi duomenys).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
             "content": {
@@ -608,7 +623,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/categories/{categoryId}/auctions/{auctionId}": {
@@ -653,6 +673,8 @@
                     "value": {
                       "id": 1,
                       "categoryId": 1,
+                      "sellerId": 15,
+                      "sellerName": "greta.p",
                       "title": "Audi A6 45 TDI quattro",
                       "description": "Pirmas savininkas Lietuvoje, visa serviso istorija pas oficialų atstovą. Matrix LED žibintai, odinis salonas, šildomos sėdynės.",
                       "make": "Audi",
@@ -670,9 +692,9 @@
                       "minIncrement": 250,
                       "currentPrice": 25500,
                       "bidCount": 4,
-                      "startsAt": "2026-11-08T12:00:00Z",
-                      "endsAt": "2026-11-22T12:00:00Z",
-                      "createdAt": "2026-11-07T12:00:00Z",
+                      "startsAt": "2026-12-05T12:00:00Z",
+                      "endsAt": "2026-12-19T12:00:00Z",
+                      "createdAt": "2026-12-04T12:00:00Z",
                       "status": "Active",
                       "links": [
                         {
@@ -745,7 +767,8 @@
         "tags": [
           "Aukcionai"
         ],
-        "summary": "Atnaujina aukcioną (pakeičiami visi laukai).",
+        "summary": "Atnaujina aukcioną (pakeičiami visi laukai). Gali tik pardavėjas arba administratorius.",
+        "description": "🔒 Reikia JWT žetono – bet kuris prisijungęs naudotojas.",
         "parameters": [
           {
             "name": "categoryId",
@@ -793,8 +816,8 @@
                     "city": "Alytus",
                     "startingPrice": 26000,
                     "minIncrement": 250,
-                    "startsAt": "2026-11-13T12:00:00+00:00",
-                    "endsAt": "2026-11-20T12:00:00+00:00"
+                    "startsAt": "2026-12-10T12:00:00+00:00",
+                    "endsAt": "2026-12-17T12:00:00+00:00"
                   }
                 }
               }
@@ -816,6 +839,8 @@
                     "value": {
                       "id": 13,
                       "categoryId": 3,
+                      "sellerId": 15,
+                      "sellerName": "greta.p",
                       "title": "Ford Ranger 2.0 EcoBlue Wildtrak",
                       "description": "Pikapas su keturių ratų pavara, krovinių dėžės dangčiu, kabliu priekabai ir žieminėmis padangomis.",
                       "make": "Ford",
@@ -833,10 +858,10 @@
                       "minIncrement": 250,
                       "currentPrice": 26000,
                       "bidCount": 0,
-                      "startsAt": "2026-11-13T12:00:00Z",
-                      "endsAt": "2026-11-20T12:00:00Z",
-                      "createdAt": "2026-11-13T12:00:00Z",
-                      "status": "Upcoming",
+                      "startsAt": "2026-12-10T12:00:00Z",
+                      "endsAt": "2026-12-17T12:00:00Z",
+                      "createdAt": "2026-12-10T12:00:00Z",
+                      "status": "Active",
                       "links": [
                         {
                           "rel": "self",
@@ -903,6 +928,26 @@
                       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                     }
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentifikuota: nėra žetono, jis neteisingas arba pasibaigęs (prisijungimo metu – neteisingi duomenys).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prieiga draudžiama: rolė neturi teisės arba resursas priklauso kitam naudotojui.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -1004,13 +1049,19 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       },
       "delete": {
         "tags": [
           "Aukcionai"
         ],
-        "summary": "Ištrina aukcioną kartu su visais jo statymais.",
+        "summary": "Ištrina aukcioną kartu su visais jo statymais. Gali tik pardavėjas arba administratorius.",
+        "description": "🔒 Reikia JWT žetono – bet kuris prisijungęs naudotojas.",
         "parameters": [
           {
             "name": "categoryId",
@@ -1037,6 +1088,26 @@
           "204": {
             "description": "Resursas ištrintas. Atsakymas be turinio."
           },
+          "401": {
+            "description": "Neautentifikuota: nėra žetono, jis neteisingas arba pasibaigęs (prisijungimo metu – neteisingi duomenys).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prieiga draudžiama: rolė neturi teisės arba resursas priklauso kitam naudotojui.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
             "content": {
@@ -1059,7 +1130,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/categories/{categoryId}/auctions/{auctionId}/summary": {
@@ -1105,6 +1181,8 @@
                       "auction": {
                         "id": 1,
                         "categoryId": 1,
+                        "sellerId": 15,
+                        "sellerName": "greta.p",
                         "title": "Audi A6 45 TDI quattro",
                         "description": "Pirmas savininkas Lietuvoje, visa serviso istorija pas oficialų atstovą. Matrix LED žibintai, odinis salonas, šildomos sėdynės.",
                         "make": "Audi",
@@ -1122,9 +1200,9 @@
                         "minIncrement": 250,
                         "currentPrice": 25500,
                         "bidCount": 4,
-                        "startsAt": "2026-11-08T12:00:00Z",
-                        "endsAt": "2026-11-22T12:00:00Z",
-                        "createdAt": "2026-11-07T12:00:00Z",
+                        "startsAt": "2026-12-05T12:00:00Z",
+                        "endsAt": "2026-12-19T12:00:00Z",
+                        "createdAt": "2026-12-04T12:00:00Z",
                         "status": "Active",
                         "links": [
                           {
@@ -1183,8 +1261,9 @@
                         "id": 4,
                         "auctionId": 1,
                         "amount": 25500,
-                        "bidderName": "Darius P.",
-                        "createdAt": "2026-11-12T12:00:00Z",
+                        "bidderId": 4,
+                        "bidderName": "darius.p",
+                        "createdAt": "2026-12-09T12:00:00Z",
                         "links": [
                           {
                             "rel": "self",
@@ -1215,8 +1294,9 @@
                           "id": 4,
                           "auctionId": 1,
                           "amount": 25500,
-                          "bidderName": "Darius P.",
-                          "createdAt": "2026-11-12T12:00:00Z",
+                          "bidderId": 4,
+                          "bidderName": "darius.p",
+                          "createdAt": "2026-12-09T12:00:00Z",
                           "links": [
                             {
                               "rel": "self",
@@ -1244,8 +1324,9 @@
                           "id": 3,
                           "auctionId": 1,
                           "amount": 25000,
-                          "bidderName": "Tomas K.",
-                          "createdAt": "2026-11-11T12:00:00Z",
+                          "bidderId": 2,
+                          "bidderName": "tomas.k",
+                          "createdAt": "2026-12-08T12:00:00Z",
                           "links": [
                             {
                               "rel": "self",
@@ -1336,6 +1417,285 @@
             }
           }
         }
+      }
+    },
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "Autentifikacija"
+        ],
+        "summary": "Užregistruoja naują naudotoją (rolė visada Member).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              },
+              "examples": {
+                "register": {
+                  "summary": "Naujas naudotojas",
+                  "value": {
+                    "userName": "jurgis.b",
+                    "email": "jurgis.b@pastas.lt",
+                    "password": "Slaptas123"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Resursas sukurtas. Jo adresas grąžinamas Location antraštėje.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDto"
+                },
+                "examples": {
+                  "created": {
+                    "summary": "Užregistruotas (rolė visada Member)",
+                    "value": {
+                      "id": 17,
+                      "userName": "jurgis.b",
+                      "email": "jurgis.b@pastas.lt",
+                      "role": "Member",
+                      "createdAt": "2026-12-10T12:00:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Užklausa sugadinta: neteisingas JSON, tuščias turinys arba netinkamas reikšmės tipas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Konfliktas su esamais duomenimis: dublikatas arba susiję įrašai.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "taken": {
+                    "summary": "Vardas užimtas",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                      "title": "Vardas užimtas",
+                      "status": 409,
+                      "detail": "Naudotojas „jurgis.b“ jau egzistuoja.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Duomenys pažeidžia validacijos arba verslo taisykles.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                },
+                "examples": {
+                  "validation": {
+                    "summary": "Netinkami laukai",
+                    "value": {
+                      "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
+                      "title": "Neteisingi duomenys",
+                      "status": 422,
+                      "detail": "Kai kurie laukai neatitinka reikalavimų. Žr. 'errors'.",
+                      "errors": {
+                        "email": [
+                          "Neteisingas el. pašto adresas."
+                        ],
+                        "password": [
+                          "Slaptažodis turi būti nuo 8 iki 100 simbolių."
+                        ]
+                      },
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/login": {
+      "post": {
+        "tags": [
+          "Autentifikacija"
+        ],
+        "summary": "Prisijungia ir gauna JWT žetoną.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              },
+              "examples": {
+                "member": {
+                  "summary": "Narys (statytojas)",
+                  "value": {
+                    "userName": "ieva.m",
+                    "password": "Narys123!"
+                  }
+                },
+                "admin": {
+                  "summary": "Administratorius",
+                  "value": {
+                    "userName": "admin",
+                    "password": "Admin123!"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Sėkminga užklausa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                },
+                "examples": {
+                  "token": {
+                    "summary": "Prisijungta – žetone saugoma rolė (role: Member)",
+                    "value": {
+                      "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIzIiwibmFtZSI6ImlldmEubSIsInJvbGUiOiJNZW1iZXIifQ.…",
+                      "tokenType": "Bearer",
+                      "expiresAt": "2026-12-10T13:00:00Z",
+                      "user": {
+                        "id": 3,
+                        "userName": "ieva.m",
+                        "email": "ieva.m@aukcionai.lt",
+                        "role": "Member",
+                        "createdAt": "2026-09-11T12:00:00Z"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Užklausa sugadinta: neteisingas JSON, tuščias turinys arba netinkamas reikšmės tipas.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentifikuota: nėra žetono, jis neteisingas arba pasibaigęs (prisijungimo metu – neteisingi duomenys).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "wrong": {
+                    "summary": "Neteisingas vardas arba slaptažodis",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Neteisingi prisijungimo duomenys",
+                      "status": 401,
+                      "detail": "Neteisingas naudotojo vardas arba slaptažodis.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Duomenys pažeidžia validacijos arba verslo taisykles.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/me": {
+      "get": {
+        "tags": [
+          "Autentifikacija"
+        ],
+        "summary": "Prisijungusio naudotojo informacija (pagal žetoną).",
+        "description": "🔒 Reikia JWT žetono – bet kuris prisijungęs naudotojas.",
+        "responses": {
+          "200": {
+            "description": "Sėkminga užklausa.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDto"
+                },
+                "examples": {
+                  "me": {
+                    "summary": "Prisijungęs naudotojas",
+                    "value": {
+                      "id": 3,
+                      "userName": "ieva.m",
+                      "email": "ieva.m@aukcionai.lt",
+                      "role": "Member",
+                      "createdAt": "2026-09-11T12:00:00Z"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentifikuota: nėra žetono, jis neteisingas arba pasibaigęs (prisijungimo metu – neteisingi duomenys).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "no-token": {
+                    "summary": "Nėra žetono arba jis neteisingas",
+                    "value": {
+                      "type": "about:blank",
+                      "title": "Neautentifikuota",
+                      "status": 401,
+                      "detail": "Šiam veiksmui reikia prisijungti. Siųskite antraštę Authorization: Bearer <žetonas>.",
+                      "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/categories/{categoryId}/auctions/{auctionId}/bids": {
@@ -1437,8 +1797,9 @@
                           "id": 4,
                           "auctionId": 1,
                           "amount": 25500,
-                          "bidderName": "Darius P.",
-                          "createdAt": "2026-11-12T12:00:00Z",
+                          "bidderId": 4,
+                          "bidderName": "darius.p",
+                          "createdAt": "2026-12-09T12:00:00Z",
                           "links": [
                             {
                               "rel": "self",
@@ -1466,8 +1827,9 @@
                           "id": 3,
                           "auctionId": 1,
                           "amount": 25000,
-                          "bidderName": "Tomas K.",
-                          "createdAt": "2026-11-11T12:00:00Z",
+                          "bidderId": 2,
+                          "bidderName": "tomas.k",
+                          "createdAt": "2026-12-08T12:00:00Z",
                           "links": [
                             {
                               "rel": "self",
@@ -1611,7 +1973,8 @@
         "tags": [
           "Statymai"
         ],
-        "summary": "Atlieka naują statymą aukcione.",
+        "summary": "Atlieka naują statymą aukcione. Statytoju tampa prisijungęs naudotojas.",
+        "description": "🔒 Reikia JWT žetono – bet kuris prisijungęs naudotojas.",
         "parameters": [
           {
             "name": "categoryId",
@@ -1644,8 +2007,7 @@
                 "bid": {
                   "summary": "Naujas statymas (dabartinė kaina 25 500 €, žingsnis 250 €)",
                   "value": {
-                    "amount": 25750,
-                    "bidderName": "Ieva M."
+                    "amount": 25750
                   }
                 }
               }
@@ -1668,8 +2030,9 @@
                       "id": 28,
                       "auctionId": 1,
                       "amount": 25750,
-                      "bidderName": "Ieva M.",
-                      "createdAt": "2026-11-13T12:00:00Z",
+                      "bidderId": 3,
+                      "bidderName": "ieva.m",
+                      "createdAt": "2026-12-10T12:00:00Z",
                       "links": [
                         {
                           "rel": "self",
@@ -1725,6 +2088,26 @@
               }
             }
           },
+          "401": {
+            "description": "Neautentifikuota: nėra žetono, jis neteisingas arba pasibaigęs (prisijungimo metu – neteisingi duomenys).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prieiga draudžiama: rolė neturi teisės arba resursas priklauso kitam naudotojui.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
             "content": {
@@ -1771,7 +2154,7 @@
                       "type": "https://tools.ietf.org/html/rfc4918#section-11.2",
                       "title": "Jūs jau pirmaujate",
                       "status": 422,
-                      "detail": "Darius P. jau turi didžiausią statymą (25 500,00 €). Padidinkite esamą statymą (PUT).",
+                      "detail": "Jūs jau turite didžiausią statymą (25 500,00 €). Padidinkite esamą statymą (PUT).",
                       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                     }
                   },
@@ -1805,9 +2188,6 @@
                       "errors": {
                         "amount": [
                           "Suma turi būti nuo 1 iki 100 000 000 €."
-                        ],
-                        "bidderName": [
-                          "Statytojo vardas privalomas."
                         ]
                       },
                       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
@@ -1817,7 +2197,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/categories/{categoryId}/auctions/{auctionId}/bids/{bidId}": {
@@ -1873,8 +2258,9 @@
                       "id": 4,
                       "auctionId": 1,
                       "amount": 25500,
-                      "bidderName": "Darius P.",
-                      "createdAt": "2026-11-12T12:00:00Z",
+                      "bidderId": 4,
+                      "bidderName": "darius.p",
+                      "createdAt": "2026-12-09T12:00:00Z",
                       "links": [
                         {
                           "rel": "self",
@@ -1931,7 +2317,8 @@
         "tags": [
           "Statymai"
         ],
-        "summary": "Padidina statymo sumą.",
+        "summary": "Padidina statymo sumą. Gali tik statymo autorius.",
+        "description": "🔒 Reikia JWT žetono – bet kuris prisijungęs naudotojas.",
         "parameters": [
           {
             "name": "categoryId",
@@ -1997,8 +2384,9 @@
                       "id": 4,
                       "auctionId": 1,
                       "amount": 26000,
-                      "bidderName": "Darius P.",
-                      "createdAt": "2026-11-12T12:00:00Z",
+                      "bidderId": 4,
+                      "bidderName": "darius.p",
+                      "createdAt": "2026-12-09T12:00:00Z",
                       "links": [
                         {
                           "rel": "self",
@@ -2050,6 +2438,26 @@
                       "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
                     }
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentifikuota: nėra žetono, jis neteisingas arba pasibaigęs (prisijungimo metu – neteisingi duomenys).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prieiga draudžiama: rolė neturi teisės arba resursas priklauso kitam naudotojui.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -2118,13 +2526,19 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       },
       "delete": {
         "tags": [
           "Statymai"
         ],
-        "summary": "Atšaukia (ištrina) statymą. Galima tik vykstant aukcionui.",
+        "summary": "Atšaukia (ištrina) statymą. Galima tik vykstant aukcionui; gali autorius arba administratorius.",
+        "description": "🔒 Reikia JWT žetono – bet kuris prisijungęs naudotojas.",
         "parameters": [
           {
             "name": "categoryId",
@@ -2160,6 +2574,26 @@
         "responses": {
           "204": {
             "description": "Resursas ištrintas. Atsakymas be turinio."
+          },
+          "401": {
+            "description": "Neautentifikuota: nėra žetono, jis neteisingas arba pasibaigęs (prisijungimo metu – neteisingi duomenys).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prieiga draudžiama: rolė neturi teisės arba resursas priklauso kitam naudotojui.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "404": {
             "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
@@ -2205,7 +2639,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/categories": {
@@ -2266,7 +2705,7 @@
                           "name": "Sedanas",
                           "description": "Keturių durų automobiliai su atskira bagažine. Patogūs kasdienėms kelionėms ir ilgiems atstumams.",
                           "auctionCount": 2,
-                          "createdAt": "2026-09-14T12:00:00Z",
+                          "createdAt": "2026-10-11T12:00:00Z",
                           "links": [
                             {
                               "rel": "self",
@@ -2295,7 +2734,7 @@
                           "name": "Universalas",
                           "description": "Automobiliai su ilgu stogu ir didele bagažine. Tinka šeimoms ir kelionėms su daug bagažo.",
                           "auctionCount": 3,
-                          "createdAt": "2026-09-16T12:00:00Z",
+                          "createdAt": "2026-10-13T12:00:00Z",
                           "links": [
                             {
                               "rel": "self",
@@ -2418,6 +2857,7 @@
           "Kategorijos"
         ],
         "summary": "Sukuria naują kategoriją.",
+        "description": "🔒 Reikia JWT žetono – tik rolė: Admin.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -2453,7 +2893,7 @@
                       "name": "Pikapas",
                       "description": "Automobiliai su atvira krovinine dėže, dažnai su visų ratų pavara.",
                       "auctionCount": 0,
-                      "createdAt": "2026-11-13T12:00:00Z",
+                      "createdAt": "2026-12-10T12:00:00Z",
                       "links": [
                         {
                           "rel": "self",
@@ -2483,6 +2923,26 @@
                       ]
                     }
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentifikuota: nėra žetono, jis neteisingas arba pasibaigęs (prisijungimo metu – neteisingi duomenys).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prieiga draudžiama: rolė neturi teisės arba resursas priklauso kitam naudotojui.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -2567,7 +3027,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     },
     "/api/categories/{categoryId}": {
@@ -2604,7 +3069,7 @@
                       "name": "Sedanas",
                       "description": "Keturių durų automobiliai su atskira bagažine. Patogūs kasdienėms kelionėms ir ilgiems atstumams.",
                       "auctionCount": 2,
-                      "createdAt": "2026-09-14T12:00:00Z",
+                      "createdAt": "2026-10-11T12:00:00Z",
                       "links": [
                         {
                           "rel": "self",
@@ -2662,6 +3127,7 @@
           "Kategorijos"
         ],
         "summary": "Atnaujina kategoriją (pakeičiami visi laukai).",
+        "description": "🔒 Reikia JWT žetono – tik rolė: Admin.",
         "parameters": [
           {
             "name": "categoryId",
@@ -2709,7 +3175,7 @@
                       "name": "Pikapai",
                       "description": "Automobiliai su atvira krovinine dėže ir visų ratų pavara.",
                       "auctionCount": 0,
-                      "createdAt": "2026-11-13T12:00:00Z",
+                      "createdAt": "2026-12-10T12:00:00Z",
                       "links": [
                         {
                           "rel": "self",
@@ -2739,6 +3205,26 @@
                       ]
                     }
                   }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Neautentifikuota: nėra žetono, jis neteisingas arba pasibaigęs (prisijungimo metu – neteisingi duomenys).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prieiga draudžiama: rolė neturi teisės arba resursas priklauso kitam naudotojui.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }
@@ -2841,13 +3327,19 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       },
       "delete": {
         "tags": [
           "Kategorijos"
         ],
         "summary": "Ištrina kategoriją. Kategorijos, kurioje yra aukcionų, ištrinti negalima.",
+        "description": "🔒 Reikia JWT žetono – tik rolė: Admin.",
         "parameters": [
           {
             "name": "categoryId",
@@ -2863,6 +3355,26 @@
         "responses": {
           "204": {
             "description": "Resursas ištrintas. Atsakymas be turinio."
+          },
+          "401": {
+            "description": "Neautentifikuota: nėra žetono, jis neteisingas arba pasibaigęs (prisijungimo metu – neteisingi duomenys).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Prieiga draudžiama: rolė neturi teisės arba resursas priklauso kitam naudotojui.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           },
           "404": {
             "description": "Resursas nerastas arba nepriklauso nurodytai hierarchijai (kategorija → aukcionas → statymas).",
@@ -2908,7 +3420,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
       }
     }
   },
@@ -2918,6 +3435,8 @@
         "required": [
           "id",
           "categoryId",
+          "sellerId",
+          "sellerName",
           "title",
           "description",
           "make",
@@ -2950,6 +3469,15 @@
             "type": "integer",
             "description": "Kategorijos (kėbulo tipo) ID.",
             "format": "int32"
+          },
+          "sellerId": {
+            "type": "integer",
+            "description": "Pardavėjo (aukciono kūrėjo) naudotojo ID.",
+            "format": "int32"
+          },
+          "sellerName": {
+            "type": "string",
+            "description": "Pardavėjo naudotojo vardas."
           },
           "title": {
             "type": "string",
@@ -3175,7 +3703,7 @@
           "vin": {
             "pattern": "^[A-HJ-NPR-Za-hj-npr-z0-9]{17}$",
             "type": "string",
-            "description": "Identifikacinis numeris: 17 simbolių be raidžių I, O, Q (ISO 3779).\r\nUnikalus – tas pats automobilis negali būti dviejuose aukcionuose."
+            "description": "Identifikacinis numeris: 17 simbolių be raidžių I, O, Q (ISO 3779).\nUnikalus – tas pats automobilis negali būti dviejuose aukcionuose."
           },
           "city": {
             "maxLength": 100,
@@ -3307,13 +3835,14 @@
             }
           }
         },
-        "description": "Aukciono suvestinė – resursas, sudarytas iš visų trijų esybių (kategorija, aukcionas, statymai).\r\nSkirta aukciono puslapiui: viena užklausa grąžina viską, ko reikia jį parodyti."
+        "description": "Aukciono suvestinė – resursas, sudarytas iš visų trijų esybių (kategorija, aukcionas, statymai).\nSkirta aukciono puslapiui: viena užklausa grąžina viską, ko reikia jį parodyti."
       },
       "BidDto": {
         "required": [
           "id",
           "auctionId",
           "amount",
+          "bidderId",
           "bidderName",
           "createdAt"
         ],
@@ -3321,21 +3850,31 @@
         "properties": {
           "id": {
             "type": "integer",
+            "description": "Statymo ID.",
             "format": "int32"
           },
           "auctionId": {
             "type": "integer",
+            "description": "Aukciono ID.",
             "format": "int32"
           },
           "amount": {
             "type": "number",
+            "description": "Statymo suma, €.",
             "format": "double"
           },
+          "bidderId": {
+            "type": "integer",
+            "description": "Statytojo naudotojo ID.",
+            "format": "int32"
+          },
           "bidderName": {
-            "type": "string"
+            "type": "string",
+            "description": "Statytojo naudotojo vardas."
           },
           "createdAt": {
             "type": "string",
+            "description": "Kada statymas atliktas (UTC).",
             "format": "date-time"
           },
           "links": {
@@ -3432,8 +3971,7 @@
       },
       "CreateBidRequest": {
         "required": [
-          "amount",
-          "bidderName"
+          "amount"
         ],
         "type": "object",
         "properties": {
@@ -3446,15 +3984,9 @@
             ],
             "description": "Statymo suma, €. Turi būti ne mažesnė nei dabartinė kaina + minimalus žingsnis (pirmasis – ne mažesnis nei pradinė kaina).",
             "format": "double"
-          },
-          "bidderName": {
-            "maxLength": 100,
-            "minLength": 2,
-            "type": "string",
-            "description": "Statytojo vardas. Pirmaujantis statytojas negali perstatyti pats savęs."
           }
         },
-        "description": "Naujo statymo duomenys (POST)."
+        "description": "Naujo statymo duomenys (POST). Statytojas nustatomas pagal JWT žetoną."
       },
       "FuelType": {
         "enum": [
@@ -3489,6 +4021,24 @@
           }
         },
         "description": "Hypermedia nuoroda (HATEOAS): ką klientas gali daryti toliau su šiuo resursu."
+      },
+      "LoginRequest": {
+        "required": [
+          "userName",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "userName": {
+            "type": "string",
+            "description": "Naudotojo vardas."
+          },
+          "password": {
+            "type": "string",
+            "description": "Slaptažodis."
+          }
+        },
+        "description": "Prisijungimo duomenys."
       },
       "PagedResponseOfAuctionDto": {
         "required": [
@@ -3652,6 +4202,59 @@
           }
         }
       },
+      "RegisterRequest": {
+        "required": [
+          "userName",
+          "email",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "userName": {
+            "pattern": "^[a-zA-Z0-9._-]{3,50}$",
+            "type": "string",
+            "description": "Prisijungimo vardas (3–50 simbolių: lotyniškos raidės, skaičiai, „.“, „_“, „-“), pvz., ieva.m"
+          },
+          "email": {
+            "maxLength": 254,
+            "minLength": 0,
+            "type": "string",
+            "description": "El. pašto adresas (unikalus)."
+          },
+          "password": {
+            "maxLength": 100,
+            "minLength": 8,
+            "type": "string",
+            "description": "Slaptažodis (8–100 simbolių, bent viena raidė ir vienas skaičius)."
+          }
+        },
+        "description": "Registracijos duomenys. Nauji naudotojai visada gauna rolę Member."
+      },
+      "TokenResponse": {
+        "required": [
+          "accessToken",
+          "tokenType",
+          "expiresAt",
+          "user"
+        ],
+        "type": "object",
+        "properties": {
+          "accessToken": {
+            "type": "string"
+          },
+          "tokenType": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserDto"
+          }
+        },
+        "description": "Sėkmingo prisijungimo atsakymas. accessToken siunčiamas kitose užklausose\nantraštėje: Authorization: Bearer &lt;accessToken&gt;"
+      },
       "Transmission": {
         "enum": [
           "Manual",
@@ -3677,6 +4280,43 @@
           }
         },
         "description": "Statymo atnaujinimas (PUT) – keičiama tik suma, statytojas lieka tas pats."
+      },
+      "UserDto": {
+        "required": [
+          "id",
+          "userName",
+          "email",
+          "role",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "userName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "description": "Naudotojo informacija (be slaptažodžio)."
+      },
+      "UserRole": {
+        "enum": [
+          "Member",
+          "Admin"
+        ],
+        "description": "Naudotojo rolė. DB saugoma tekstu, o JWT žetone – \"role\" teiginyje (claim).\nSvečias rolės neturi – tai tiesiog užklausa be žetono."
       },
       "ValidationProblemDetails": {
         "type": "object",
@@ -3723,9 +4363,21 @@
           }
         }
       }
+    },
+    "securitySchemes": {
+      "Bearer": {
+        "type": "http",
+        "description": "JWT žetonas iš POST /api/auth/login (įveskite tik patį žetoną, be žodžio Bearer).",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
     }
   },
   "tags": [
+    {
+      "name": "Autentifikacija",
+      "description": "Registracija, prisijungimas (JWT žetonas) ir prisijungusio naudotojo informacija."
+    },
     {
       "name": "Kategorijos",
       "description": "Automobilių kategorijos pagal kėbulo tipą (Sedanas, Universalas, ...)."

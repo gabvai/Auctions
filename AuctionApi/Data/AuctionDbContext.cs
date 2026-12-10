@@ -4,13 +4,14 @@ using Microsoft.EntityFrameworkCore;
 namespace AuctionApi.Data;
 
 /// <summary>
-/// EF Core duomenų bazės kontekstas: kiekvienas DbSet = viena lentelė PostgreSQL duomenų bazėje.
+/// Sujungia Models su duomenu baze.
 /// </summary>
 public class AuctionDbContext(DbContextOptions<AuctionDbContext> options) : DbContext(options)
 {
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Auction> Auctions => Set<Auction>();
     public DbSet<Bid> Bids => Set<Bid>();
+    public DbSet<User> Users => Set<User>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -62,7 +63,30 @@ public class AuctionDbContext(DbContextOptions<AuctionDbContext> options) : DbCo
         modelBuilder.Entity<Bid>(entity =>
         {
             entity.Property(b => b.Amount).HasPrecision(12, 2);
-            entity.Property(b => b.BidderName).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.Property(u => u.UserName).HasMaxLength(50);
+            entity.Property(u => u.Email).HasMaxLength(254);
+            entity.Property(u => u.PasswordHash).HasMaxLength(200);
+            entity.Property(u => u.Role).HasConversion<string>().HasMaxLength(20);
+
+            entity.HasIndex(u => u.UserName).IsUnique();
+            entity.HasIndex(u => u.Email).IsUnique();
+
+            // Naudotojas → jo aukcionai (1 → N).
+            // Restrict: naudotojo, kuris parduoda automobilius, ištrinti negalima.
+            entity.HasMany(u => u.Auctions)
+                  .WithOne(a => a.Seller)
+                  .HasForeignKey(a => a.SellerId)
+                  .OnDelete(DeleteBehavior.Restrict);
+
+            // Naudotojas → jo statymai (1 → N).
+            entity.HasMany(u => u.Bids)
+                  .WithOne(b => b.User)
+                  .HasForeignKey(b => b.UserId)
+                  .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

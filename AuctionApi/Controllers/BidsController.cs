@@ -2,6 +2,7 @@ using AuctionApi.Data;
 using AuctionApi.Dtos;
 using AuctionApi.Infrastructure;
 using AuctionApi.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -17,6 +18,12 @@ namespace AuctionApi.Controllers;
 ///    (pirmasis – ne mažesnis nei pradinė kaina);
 ///  • pirmaujantis statytojas negali perstatyti pats savęs nauju statymu;
 ///  • esamą statymą galima tik padidinti.
+///
+/// Teisės (pažeidus – 401 be žetono, 403 su žetonu):
+///  • skaityti gali visi;
+///  • statyti gali bet kuris prisijungęs naudotojas, išskyrus patį pardavėją;
+///  • padidinti statymą gali tik jo autorius;
+///  • atšaukti – autorius arba administratorius.
 /// </summary>
 [Tags("Statymai")]
 [Route("api/categories/{categoryId:int}/auctions/{auctionId:int}/bids")]
@@ -51,12 +58,13 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
         if (!string.IsNullOrWhiteSpace(query.BidderName))
         {
             var term = query.BidderName.Trim().ToLower();
-            bids = bids.Where(b => b.BidderName.ToLower().Contains(term));
+            bids = bids.Where(b => b.User.UserName.ToLower().Contains(term));
         }
 
         var totalCount = await bids.CountAsync();
 
         var items = await bids
+            .Include(b => b.User)
             .OrderByDescending(b => b.Amount)
             .ThenBy(b => b.CreatedAt)
             .ThenBy(b => b.Id)
@@ -89,10 +97,13 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
             : Ok(WithLinks(bid, categoryId, bid.Auction.GetStatus(DateTime.UtcNow)));
     }
 
-    /// <summary>Atlieka naują statymą aukcione.</summary>
+    /// <summary>Atlieka naują statymą aukcione. Statytoju tampa prisijungęs naudotojas.</summary>
     [HttpPost]
+    [Authorize]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesValidationProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status401Unauthorized)]
+    [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
     [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<BidDto>> Create(int categoryId, int auctionId, CreateBidRequest request)
@@ -103,6 +114,14 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
             return AuctionNotFound(categoryId, auctionId);
         }
 
+        var userId = CurrentUserId;
+
+        // Pardavėjas negali kelti savo paties automobilio kainos
+        if (auction.SellerId == userId)
+        {
+            return Forbidden("Negalima statyti savo paties aukcione.");
+        }
+
         var status = auction.GetStatus(DateTime.UtcNow);
         if (status != AuctionStatus.Active)
         {
@@ -110,15 +129,13 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
         }
 
         var amount = request.Amount!.Value;
-        var bidderName = request.BidderName.Trim();
         var highestBid = await HighestBid(auctionId);
 
-        if (highestBid is not null &&
-            string.Equals(highestBid.BidderName, bidderName, StringComparison.OrdinalIgnoreCase))
+        if (highestBid is not null && highestBid.UserId == userId)
         {
             return Unprocessable(
                 "Jūs jau pirmaujate",
-                $"{bidderName} jau turi didžiausią statymą ({Money(highestBid.Amount)}). Padidinkite esamą statymą (PUT).");
+                $"Jūs jau turite didžiausią statymą ({Money(highestBid.Amount)}). Padidinkite esamą statymą (PUT).");
         }
 
         var minimum = highestBid is null ? auction.StartingPrice : highestBid.Amount + auction.MinIncrement;
@@ -131,12 +148,13 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
         {
             AuctionId = auctionId,
             Amount = amount,
-            BidderName = bidderName,
+            UserId = userId,
             CreatedAt = DateTime.UtcNow,
         };
 
         db.Bids.Add(bid);
         await db.SaveChangesAsync();
+        await db.Entry(bid).Reference(b => b.User).LoadAsync();   // statytojo vardui atsakyme
 
         return CreatedAtAction(
             nameof(GetById),
@@ -144,10 +162,13 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
             WithLinks(bid, categoryId, status));
     }
 
-    /// <summary>Padidina statymo sumą.</summary>
+    /// <summary>Padidina statymo sumą. Gali tik statymo autorius.</summary>
     [HttpPut("{bidId:int}")]
+    [Authorize]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesValidationProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status401Unauthorized)]
+    [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
     [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
     public async Task<ActionResult<BidDto>> Update(int categoryId, int auctionId, int bidId, UpdateBidRequest request)
@@ -156,6 +177,12 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
         if (bid is null)
         {
             return BidNotFound(auctionId, bidId);
+        }
+
+        // Svetimo statymo sumos keisti negali niekas, net administratorius – tai būtų statymas kito vardu
+        if (bid.UserId != CurrentUserId)
+        {
+            return Forbidden("Keisti statymą gali tik jo autorius.");
         }
 
         var status = bid.Auction.GetStatus(DateTime.UtcNow);
@@ -186,9 +213,12 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
         return Ok(WithLinks(bid, categoryId, status));
     }
 
-    /// <summary>Atšaukia (ištrina) statymą. Galima tik vykstant aukcionui.</summary>
+    /// <summary>Atšaukia (ištrina) statymą. Galima tik vykstant aukcionui; gali autorius arba administratorius.</summary>
     [HttpDelete("{bidId:int}")]
+    [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesProblem(StatusCodes.Status401Unauthorized)]
+    [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
     [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
     public async Task<IActionResult> Delete(int categoryId, int auctionId, int bidId)
@@ -197,6 +227,11 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
         if (bid is null)
         {
             return BidNotFound(auctionId, bidId);
+        }
+
+        if (!IsOwnerOrAdmin(bid.UserId))
+        {
+            return Forbidden("Atšaukti statymą gali tik jo autorius arba administratorius.");
         }
 
         var status = bid.Auction.GetStatus(DateTime.UtcNow);
@@ -218,6 +253,7 @@ public class BidsController(AuctionDbContext db) : ApiControllerBase
     private Task<Bid?> FindBid(int categoryId, int auctionId, int bidId) =>
         db.Bids
             .Include(b => b.Auction)
+            .Include(b => b.User)
             .FirstOrDefaultAsync(b =>
                 b.Id == bidId &&
                 b.AuctionId == auctionId &&

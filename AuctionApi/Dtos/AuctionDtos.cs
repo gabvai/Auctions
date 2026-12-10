@@ -7,6 +7,8 @@ namespace AuctionApi.Dtos;
 /// <summary>Automobilio aukcionas, kokį grąžina API.</summary>
 /// <param name="Id">Aukciono ID.</param>
 /// <param name="CategoryId">Kategorijos (kėbulo tipo) ID.</param>
+/// <param name="SellerId">Pardavėjo (aukciono kūrėjo) naudotojo ID.</param>
+/// <param name="SellerName">Pardavėjo naudotojo vardas.</param>
 /// <param name="Title">Skelbimo pavadinimas.</param>
 /// <param name="Description">Automobilio aprašymas.</param>
 /// <param name="Make">Markė.</param>
@@ -30,6 +32,8 @@ namespace AuctionApi.Dtos;
 public record AuctionDto(
     int Id,
     int CategoryId,
+    int SellerId,
+    string SellerName,
     string Title,
     string Description,
     string Make,

@@ -2,6 +2,7 @@ using AuctionApi.Data;
 using AuctionApi.Dtos;
 using AuctionApi.Infrastructure;
 using AuctionApi.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,6 +11,9 @@ namespace AuctionApi.Controllers;
 /// <summary>
 /// Automobilių aukcionai konkrečioje kategorijoje.
 /// Visi keliai prasideda kategorija – aukcionas pasiekiamas tik per savo kategoriją (scoping).
+///
+/// Teisės: skaityti gali visi; kurti – bet kuris prisijungęs naudotojas (jis tampa pardavėju);
+/// keisti ir trinti – tik pardavėjas arba administratorius.
 /// </summary>
 [Tags("Aukcionai")]
 [Route("api/categories/{categoryId:int}/auctions")]
@@ -159,17 +163,19 @@ public class AuctionsController(AuctionDbContext db) : ApiControllerBase
         var bids = db.Bids.Where(b => b.AuctionId == auctionId);
 
         var highestBid = await bids
+            .Include(b => b.User)
             .OrderByDescending(b => b.Amount)
             .ThenBy(b => b.CreatedAt)
             .FirstOrDefaultAsync();
 
         var recentBids = await bids
+            .Include(b => b.User)
             .OrderByDescending(b => b.CreatedAt)
             .Take(5)
             .ToListAsync();
 
         var uniqueBidders = await bids
-            .Select(b => b.BidderName.ToLower())
+            .Select(b => b.UserId)
             .Distinct()
             .CountAsync();
 
@@ -197,10 +203,12 @@ public class AuctionsController(AuctionDbContext db) : ApiControllerBase
         return Ok(summary);
     }
 
-    /// <summary>Sukuria naują aukcioną kategorijoje.</summary>
+    /// <summary>Sukuria naują aukcioną kategorijoje. Pardavėju tampa prisijungęs naudotojas.</summary>
     [HttpPost]
+    [Authorize]
     [ProducesResponseType(StatusCodes.Status201Created)]
     [ProducesValidationProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status401Unauthorized)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
     [ProducesProblem(StatusCodes.Status409Conflict)]
     [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
@@ -211,7 +219,7 @@ public class AuctionsController(AuctionDbContext db) : ApiControllerBase
             return CategoryNotFound(categoryId);
         }
 
-        var auction = request.ToEntity(categoryId);
+        var auction = request.ToEntity(categoryId, sellerId: CurrentUserId);
 
         if (await VinIsTaken(auction.Vin, exceptId: null))
         {
@@ -226,10 +234,13 @@ public class AuctionsController(AuctionDbContext db) : ApiControllerBase
         return CreatedAtAction(nameof(GetById), new { categoryId, auctionId = auction.Id }, dto);
     }
 
-    /// <summary>Atnaujina aukcioną (pakeičiami visi laukai).</summary>
+    /// <summary>Atnaujina aukcioną (pakeičiami visi laukai). Gali tik pardavėjas arba administratorius.</summary>
     [HttpPut("{auctionId:int}")]
+    [Authorize]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesValidationProblem(StatusCodes.Status400BadRequest)]
+    [ProducesProblem(StatusCodes.Status401Unauthorized)]
+    [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
     [ProducesProblem(StatusCodes.Status409Conflict)]
     [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
@@ -239,6 +250,11 @@ public class AuctionsController(AuctionDbContext db) : ApiControllerBase
         if (auction is null)
         {
             return AuctionNotFound(categoryId, auctionId);
+        }
+
+        if (!IsOwnerOrAdmin(auction.SellerId))
+        {
+            return Forbidden("Redaguoti aukcioną gali tik jo pardavėjas arba administratorius.");
         }
 
         // Pasibaigusio aukciono rezultatas galutinis – jo keisti negalima
@@ -270,9 +286,12 @@ public class AuctionsController(AuctionDbContext db) : ApiControllerBase
         return Ok(WithLinks((await FindDto(categoryId, auctionId))!));
     }
 
-    /// <summary>Ištrina aukcioną kartu su visais jo statymais.</summary>
+    /// <summary>Ištrina aukcioną kartu su visais jo statymais. Gali tik pardavėjas arba administratorius.</summary>
     [HttpDelete("{auctionId:int}")]
+    [Authorize]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesProblem(StatusCodes.Status401Unauthorized)]
+    [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Delete(int categoryId, int auctionId)
     {
@@ -280,6 +299,11 @@ public class AuctionsController(AuctionDbContext db) : ApiControllerBase
         if (auction is null)
         {
             return AuctionNotFound(categoryId, auctionId);
+        }
+
+        if (!IsOwnerOrAdmin(auction.SellerId))
+        {
+            return Forbidden("Ištrinti aukcioną gali tik jo pardavėjas arba administratorius.");
         }
 
         db.Auctions.Remove(auction);

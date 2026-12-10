@@ -1,4 +1,5 @@
 using System.Globalization;
+using AuctionApi.Auth;
 using AuctionApi.Dtos;
 using AuctionApi.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -39,6 +40,19 @@ public abstract class ApiControllerBase : ControllerBase
     /// <summary>422 – užklausa teisinga, bet pažeidžia verslo taisyklę (per mažas statymas ir pan.).</summary>
     protected ObjectResult Unprocessable(string title, string detail) =>
         Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: title, detail: detail);
+
+    /// <summary>
+    /// 403 – naudotojas prisijungęs, bet neturi teisės keisti šio resurso
+    /// (pvz., bando redaguoti kito naudotojo aukcioną).
+    /// </summary>
+    protected ObjectResult Forbidden(string detail) =>
+        Problem(statusCode: StatusCodes.Status403Forbidden, title: "Prieiga draudžiama", detail: detail);
+
+    /// <summary>Prisijungusio naudotojo ID (iš JWT žetono "sub" teiginio).</summary>
+    protected int CurrentUserId => User.GetUserId();
+
+    /// <summary>Ar naudotojas yra resurso savininkas arba administratorius.</summary>
+    protected bool IsOwnerOrAdmin(int ownerId) => ownerId == CurrentUserId || User.IsAdmin();
 
     protected ObjectResult AuctionNotActive(AuctionStatus status, string action) =>
         Unprocessable(

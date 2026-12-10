@@ -12,6 +12,10 @@ public class Auction
     public int CategoryId { get; set; }
     public Category Category { get; set; } = null!;
 
+    // Pardavėjas – naudotojas, sukūręs aukcioną. Tik jis (arba administratorius) gali jį keisti ir trinti.
+    public int SellerId { get; set; }
+    public User Seller { get; set; } = null!;
+
     // Skelbimo pavadinimas, pvz., "BMW 320d Touring M Sport"
     public required string Title { get; set; }
 

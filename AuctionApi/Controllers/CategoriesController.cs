@@ -2,12 +2,16 @@ using AuctionApi.Data;
 using AuctionApi.Dtos;
 using AuctionApi.Infrastructure;
 using AuctionApi.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace AuctionApi.Controllers;
 
-/// <summary>Automobilių kategorijos (kėbulo tipai).</summary>
+/// <summary>
+/// Automobilių kategorijos (kėbulo tipai).
+/// Skaityti gali visi (ir svečiai), kurti / keisti / trinti – tik administratorius.
+/// </summary>
 [Tags("Kategorijos")]
 [Route("api/categories")]
 public class CategoriesController(AuctionDbContext db) : ApiControllerBase
@@ -57,7 +61,10 @@ public class CategoriesController(AuctionDbContext db) : ApiControllerBase
 
     /// <summary>Sukuria naują kategoriją.</summary>
     [HttpPost]
+    [Authorize(Roles = Roles.Admin)]
     [ProducesResponseType(StatusCodes.Status201Created)]
+    [ProducesProblem(StatusCodes.Status401Unauthorized)]
+    [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesValidationProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status409Conflict)]
     [ProducesValidationProblem(StatusCodes.Status422UnprocessableEntity)]
@@ -88,7 +95,10 @@ public class CategoriesController(AuctionDbContext db) : ApiControllerBase
 
     /// <summary>Atnaujina kategoriją (pakeičiami visi laukai).</summary>
     [HttpPut("{categoryId:int}")]
+    [Authorize(Roles = Roles.Admin)]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesProblem(StatusCodes.Status401Unauthorized)]
+    [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesValidationProblem(StatusCodes.Status400BadRequest)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
     [ProducesProblem(StatusCodes.Status409Conflict)]
@@ -116,7 +126,10 @@ public class CategoriesController(AuctionDbContext db) : ApiControllerBase
 
     /// <summary>Ištrina kategoriją. Kategorijos, kurioje yra aukcionų, ištrinti negalima.</summary>
     [HttpDelete("{categoryId:int}")]
+    [Authorize(Roles = Roles.Admin)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesProblem(StatusCodes.Status401Unauthorized)]
+    [ProducesProblem(StatusCodes.Status403Forbidden)]
     [ProducesProblem(StatusCodes.Status404NotFound)]
     [ProducesProblem(StatusCodes.Status409Conflict)]
     public async Task<IActionResult> Delete(int categoryId)

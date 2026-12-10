@@ -83,6 +83,9 @@ namespace AuctionApi.Migrations
                     b.Property<int>("PowerKw")
                         .HasColumnType("integer");
 
+                    b.Property<int>("SellerId")
+                        .HasColumnType("integer");
+
                     b.Property<decimal>("StartingPrice")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
@@ -113,6 +116,8 @@ namespace AuctionApi.Migrations
 
                     b.HasIndex("CategoryId");
 
+                    b.HasIndex("SellerId");
+
                     b.HasIndex("Vin")
                         .IsUnique();
 
@@ -134,17 +139,17 @@ namespace AuctionApi.Migrations
                     b.Property<int>("AuctionId")
                         .HasColumnType("integer");
 
-                    b.Property<string>("BidderName")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer");
 
                     b.HasKey("Id");
 
                     b.HasIndex("AuctionId");
+
+                    b.HasIndex("UserId");
 
                     b.ToTable("Bids");
                 });
@@ -178,6 +183,48 @@ namespace AuctionApi.Migrations
                     b.ToTable("Categories");
                 });
 
+            modelBuilder.Entity("AuctionApi.Models.User", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("UserName")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.HasIndex("UserName")
+                        .IsUnique();
+
+                    b.ToTable("Users");
+                });
+
             modelBuilder.Entity("AuctionApi.Models.Auction", b =>
                 {
                     b.HasOne("AuctionApi.Models.Category", "Category")
@@ -186,7 +233,15 @@ namespace AuctionApi.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("AuctionApi.Models.User", "Seller")
+                        .WithMany("Auctions")
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Category");
+
+                    b.Navigation("Seller");
                 });
 
             modelBuilder.Entity("AuctionApi.Models.Bid", b =>
@@ -197,7 +252,15 @@ namespace AuctionApi.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("AuctionApi.Models.User", "User")
+                        .WithMany("Bids")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.Navigation("Auction");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("AuctionApi.Models.Auction", b =>
@@ -208,6 +271,13 @@ namespace AuctionApi.Migrations
             modelBuilder.Entity("AuctionApi.Models.Category", b =>
                 {
                     b.Navigation("Auctions");
+                });
+
+            modelBuilder.Entity("AuctionApi.Models.User", b =>
+                {
+                    b.Navigation("Auctions");
+
+                    b.Navigation("Bids");
                 });
 #pragma warning restore 612, 618
         }

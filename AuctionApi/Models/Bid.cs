@@ -13,8 +13,9 @@ public class Bid
 
     public decimal Amount { get; set; }
 
-    // 2 laboratoriniame bus pakeista į naudotojo ID (kai atsiras autentifikacija)
-    public required string BidderName { get; set; }
+    // Statytojas – prisijungęs naudotojas (ID paimamas iš JWT žetono, ne iš užklausos turinio)
+    public int UserId { get; set; }
+    public User User { get; set; } = null!;
 
     public DateTime CreatedAt { get; set; }
 }
