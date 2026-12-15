@@ -1,6 +1,7 @@
 # Automobilių aukcionų sistema – REST API
 
-KTU laboratoriniai darbai: **1 lab'as** – REST API, **2 lab'as** – autentifikacija ir autorizacija su JWT.
+KTU laboratoriniai darbai: **1 lab'as** – REST API, **2 lab'as** – autentifikacija ir autorizacija su JWT,
+**3 lab'as** – naudotojo sąsaja (šiuo metu – sąsajos projektas, wireframe'ai).
 
 Hierarchija: **Kategorija** (kėbulo tipas) → **Aukcionas** (automobilis) → **Statymas**.
 
@@ -106,6 +107,45 @@ Visos klaidos grąžinamos `application/problem+json` formatu (RFC 9457):
 
 Pilna specifikacija: [`docs/openapi.json`](docs/openapi.json) (veikiant programai – `/openapi/v1.json`).
 
+## Naudotojo sąsajos projektas (3 lab'as)
+
+Wireframe'ai nupiešti Excalidraw stiliumi. `.excalidraw` failus galima atidaryti ir redaguoti
+<https://excalidraw.com> (meniu → *Open*); šalia – PNG kopijos. Visi failai: [`docs/wireframes/`](docs/wireframes/).
+
+| Langas | Paskirtis | API | Desktop | Mobile |
+|---|---|---|---|---|
+| 01 Aukcionų sąrašas | Kategorijos pasirinkimas, filtrai, rikiavimas, aukcionų kortelės, puslapiavimas; mobile – hamburger meniu | `GET /api/categories`, `GET .../auctions` | [PNG](docs/wireframes/01-aukcionu-sarasas-desktop.png) | [PNG](docs/wireframes/01-aukcionu-sarasas-mobile.png) |
+| 02 Aukciono detalės | Automobilio duomenys, dabartinė kaina, statymo forma, statymų sąrašas, savininko veiksmai | `GET .../summary`, `.../bids` | [PNG](docs/wireframes/02-aukciono-detales-desktop.png) | [PNG](docs/wireframes/02-aukciono-detales-mobile.png) |
+| 03 Prisijungimas ir registracija | Prisijungimas (JWT) ir naujo nario registracija | `POST /api/auth/login`, `/register` | [PNG](docs/wireframes/03-prisijungimas-registracija-desktop.png) | [PNG](docs/wireframes/03-prisijungimas-registracija-mobile.png) |
+| 04 Aukciono forma | Ta pati forma kūrimui ir redagavimui | `POST`, `PUT .../auctions` | [PNG](docs/wireframes/04-aukciono-forma-desktop.png) | [PNG](docs/wireframes/04-aukciono-forma-mobile.png) |
+| 05 Statymo patvirtinimas | Modalinis langas prieš pateikiant statymą | `POST .../bids` | [PNG](docs/wireframes/05-statymo-modalas-desktop.png) | [PNG](docs/wireframes/05-statymo-modalas-mobile.png) |
+| 06 Kategorijų valdymas | Administratoriaus kategorijų sąrašas, paieška, kūrimas, redagavimas, trynimas | `/api/categories` | [PNG](docs/wireframes/06-kategoriju-valdymas-desktop.png) | [PNG](docs/wireframes/06-kategoriju-valdymas-mobile.png) |
+
+Maketuose punktyrine etikete pažymėta, kuriai rolei (Svečias, Prisijungęs, Admin) ar savininkui elementas matomas.
+API neturi automobilio nuotraukos lauko, todėl nuotraukos vietoje bus rodoma statinė iliustracija.
+
+### Spalvų paletė
+
+| Paskirtis | Spalva |
+|---|---|
+| Tamsi – header, footer, tekstas | `#1F2937` |
+| Šviesi – puslapio fonas | `#F9FAFB` |
+| Akcentinė – pagrindiniai mygtukai, kaina | `#C2410C` |
+
+Kontrastas: `#1F2937` ant `#F9FAFB` – 14,1:1; baltas tekstas ant `#C2410C` – 5,2:1 (WCAG AA ≥ 4,5:1).
+
+### Šriftas
+
+[Poppins](https://fonts.google.com/specimen/Poppins) (Google Fonts) – vienas šriftas visai svetainei, palaiko lietuviškas raides.
+
+### Responsive išdėstymas
+
+Vienas breakpoint'as – **768 px**:
+
+- **≥ 768 px (desktop):** horizontalus meniu header'yje, filtrų skydelis kairėje, aukcionų kortelės tinklelyje po 3, formos – 2 stulpeliais.
+- **< 768 px (mobile):** hamburger meniu, viskas viename stulpelyje, filtrai išskleidžiami mygtuku „Filtrai“.
+- Paveikslėliai mažėja kartu su konteineriu (`max-width: 100%`).
+
 ## Projekto struktūra
 
 ```
@@ -118,6 +158,7 @@ AuctionApi/
   Migrations/      EF Core migracijos
   Models/          DB esybės: User, Category, Auction, Bid
 docs/openapi.json  OpenAPI specifikacija
+docs/wireframes/   naudotojo sąsajos maketai (.excalidraw + .png)
 scripts/           testų ir DB slaptažodžio skriptai
 ```
 
