@@ -27,6 +27,18 @@ Hierarchija: **Kategorija** (kėbulo tipas) → **Aukcionas** (automobilis) → 
    Paleidžiant automatiškai sukuriama / atnaujinama DB `aukcionai` ir įrašomi pradiniai duomenys.
 4. Atidaryti Swagger UI: <http://localhost:5223/swagger>
 
+### Naudotojo sąsaja (AuctionUi)
+
+Reikia [Node.js](https://nodejs.org) 20.19+ arba 22.12+. API turi veikti (žr. 3 žingsnį).
+
+```powershell
+cd AuctionUi
+npm install      # tik pirmą kartą
+npm run dev
+```
+
+Atidaryti <http://localhost:5173>. Užklausos į `/api` per Vite proxy persiunčiamos į API (`localhost:5223`), todėl CORS nereikia.
+
 ## Testai (demonstracijai)
 
 Kai programa veikia:
@@ -124,15 +136,32 @@ Wireframe'ai nupiešti Excalidraw stiliumi. `.excalidraw` failus galima atidaryt
 Maketuose punktyrine etikete pažymėta, kuriai rolei (Svečias, Prisijungęs, Admin) ar savininkui elementas matomas.
 API neturi automobilio nuotraukos lauko, todėl nuotraukos vietoje bus rodoma statinė iliustracija.
 
+### Naudotojo sąsajos funkcijos
+
+| Langas | Ką gali naudotojas | Kas mato |
+|---|---|---|
+| Aukcionų sąrašas | Pasirinkti kategoriją, filtruoti (paieška, markė, kuras, pavarų dėžė, būsena, kaina, metai, rida), rikiuoti, vartyti puslapius | Visi |
+| Aukciono detalės | Matyti automobilio duomenis, dabartinę kainą, likusį laiką, laimėtoją ir statymų sąrašą | Visi |
+| Statymas | Pateikti statymą per patvirtinimo langą; savo statymą padidinti ar atšaukti, kol aukcionas vyksta | Prisijungęs, ne pardavėjas |
+| Aukciono forma | Sukurti aukcioną; redaguoti, kol aukcionas nepasibaigęs | Prisijungęs; redaguoti – pardavėjas / Admin |
+| Aukciono trynimas | Ištrinti aukcioną | Pardavėjas / Admin |
+| Kategorijų valdymas | Ieškoti, kurti, redaguoti, trinti (tuščias) kategorijas | Admin |
+| Prisijungimas / registracija | Prisijungti, užsiregistruoti (gaunama rolė „Narys“); prisijungęs – atsijungti | Svečias |
+
+API klaidos (400, 401, 403, 404, 409, 422) rodomos naudotojui suprantamai, validacijos klaidos – prie atitinkamų laukų.
+Sąsajoje naudojami transitions (mygtukai, nuorodos, kortelės) ir animacijos (meniu, modalinis langas); jie išjungiami,
+jei naudotojo sistemoje pasirinkta mažinti judesį. Modalinį langą ir mobilų meniu galima uždaryti klavišu `Esc`.
+
 ### Spalvų paletė
 
 | Paskirtis | Spalva |
 |---|---|
-| Tamsi – header, footer, tekstas | `#1F2937` |
-| Šviesi – puslapio fonas | `#F9FAFB` |
-| Akcentinė – pagrindiniai mygtukai, kaina | `#C2410C` |
+| Kortelės | `#FFFFFF` (balta) |
+| Puslapio fonas | `#F3F4F6` (šviesiai pilka) |
+| Meniu ir tekstas | `#27272A` (tamsiai pilka) |
+| Mygtukai ir akcentai | `#B91C1C` (raudona) |
 
-Kontrastas: `#1F2937` ant `#F9FAFB` – 14,1:1; baltas tekstas ant `#C2410C` – 5,2:1 (WCAG AA ≥ 4,5:1).
+Kontrastas (WCAG AA ≥ 4,5:1): tekstas `#27272A` ant `#F3F4F6` – 13,5:1; baltas tekstas ant `#B91C1C` – 6,5:1.
 
 ### Šriftas
 
@@ -149,6 +178,11 @@ Vienas breakpoint'as – **768 px**:
 ## Projekto struktūra
 
 ```
+AuctionUi/         naudotojo sąsaja (React + Vite)
+  src/api/         API klientas (JWT antraštė, klaidų apdorojimas)
+  src/auth/        prisijungimas, rolės, apsaugoti maršrutai
+  src/components/  bendras maketas: Header, Content, Footer
+  src/pages/       langai pagal wireframe'us
 AuctionApi/
   Auth/            JWT nustatymai ir žetonų kūrimas
   Controllers/     Auth, Categories, Auctions, Bids
