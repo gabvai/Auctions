@@ -17,8 +17,35 @@ namespace AuctionApi.Data;
 /// </summary>
 public static class SeedData
 {
-    public const string AdminPassword = "Admin123!";
-    public const string MemberPassword = "Narys123!";
+    // Numatytieji slaptažodžiai – tik kūrimo aplinkai (jie viešai aprašyti README)
+    public const string DefaultAdminPassword = "Admin123!";
+    public const string DefaultMemberPassword = "Narys123!";
+
+    public static string AdminPassword { get; private set; } = DefaultAdminPassword;
+    public static string MemberPassword { get; private set; } = DefaultMemberPassword;
+
+    /// <summary>
+    /// Pradinių naudotojų slaptažodžiai iš konfigūracijos (Seed:AdminPassword, Seed:MemberPassword).
+    /// Ne kūrimo aplinkoje jie privalomi ir negali sutapti su numatytaisiais – kitaip programa nepasileidžia.
+    /// </summary>
+    public static void ConfigurePasswords(IConfiguration configuration, IHostEnvironment environment)
+    {
+        var admin = configuration["Seed:AdminPassword"];
+        var member = configuration["Seed:MemberPassword"];
+
+        if (!environment.IsDevelopment())
+        {
+            if (string.IsNullOrWhiteSpace(admin) || string.IsNullOrWhiteSpace(member) ||
+                admin == DefaultAdminPassword || member == DefaultMemberPassword)
+            {
+                throw new InvalidOperationException(
+                    "Nustatykite saugius Seed__AdminPassword ir Seed__MemberPassword aplinkos kintamuosius.");
+            }
+        }
+
+        AdminPassword = string.IsNullOrWhiteSpace(admin) ? DefaultAdminPassword : admin;
+        MemberPassword = string.IsNullOrWhiteSpace(member) ? DefaultMemberPassword : member;
+    }
 
     // Pardavėjai – jiems priskiriami pradiniai aukcionai (pakaitomis)
     private static readonly string[] SellerNames = ["Greta P.", "Vytautas A."];

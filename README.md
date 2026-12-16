@@ -39,6 +39,24 @@ npm run dev
 
 Atidaryti <http://localhost:5173>. Užklausos į `/api` per Vite proxy persiunčiamos į API (`localhost:5223`), todėl CORS nereikia.
 
+## Talpinimas debesyje (Render)
+
+Svetainė ir API talpinami kaip vienas Docker konteineris ([`Dockerfile`](Dockerfile)): sukompiliuota React svetainė
+patiekiama iš .NET serverio `wwwroot`, todėl CORS nereikia. Paleidžiant automatiškai pritaikomos DB migracijos ir,
+jei DB tuščia, įrašomi pradiniai duomenys.
+
+Aplinkos kintamieji (reikšmės į Git nekeliamos):
+
+| Kintamasis | Paskirtis |
+|---|---|
+| `ConnectionStrings__DefaultConnection` | PostgreSQL prisijungimas: `Host=…;Port=5432;Database=…;Username=…;Password=…` |
+| `Jwt__Key` | JWT parašo raktas, bent 32 simboliai |
+| `Seed__AdminPassword` | Pradinio administratoriaus `admin` slaptažodis |
+| `Seed__MemberPassword` | Pradinių narių slaptažodis |
+
+Produkcijoje programa nepasileidžia be JWT rakto ir be saugių pradinių slaptažodžių – žemiau nurodyti demonstraciniai
+slaptažodžiai (`Admin123!`, `Narys123!`) galioja tik vietinėje kūrimo aplinkoje.
+
 ## Testai (demonstracijai)
 
 Kai programa veikia:

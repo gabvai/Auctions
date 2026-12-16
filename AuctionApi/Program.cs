@@ -117,6 +117,9 @@ builder.Services.AddDbContext<AuctionDbContext>(options => options
     .UseAsyncSeeding((context, _, cancellationToken) =>
         SeedData.SeedAsync((AuctionDbContext)context, cancellationToken)));
 
+// Pradinių naudotojų slaptažodžiai: kūrimo aplinkoje – numatytieji, produkcijoje – tik iš aplinkos kintamųjų
+SeedData.ConfigurePasswords(builder.Configuration, builder.Environment);
+
 var app = builder.Build();
 
 // Paleidžiant programą automatiškai sukuriama / atnaujinama DB ir įrašomi pradiniai duomenys
@@ -138,24 +141,29 @@ app.UseExceptionHandler();
 // Tušti klaidų atsakymai (pvz., 404 neegzistuojančiam keliui, 405 netinkamam metodui) → ProblemDetails
 app.UseStatusCodePages();
 
-if (app.Environment.IsDevelopment())
-{
-    app.MapOpenApi();
+// OpenAPI ir Swagger UI – ir viešoje sistemoje, nes į juos veda svetainės nuoroda „API dokumentacija“
+app.MapOpenApi();
 
-    // Swagger UI – naršyklėje matomi ir išbandomi visi API metodai (adresu /swagger)
-    app.UseSwaggerUI(options =>
-    {
-        options.SwaggerEndpoint("/openapi/v1.json", "Aukcionų sistemos API v1");
-        options.EnablePersistAuthorization();   // įvestas žetonas išlieka perkrovus puslapį
-    });
-}
+// Swagger UI – naršyklėje matomi ir išbandomi visi API metodai (adresu /swagger)
+app.UseSwaggerUI(options =>
+{
+    options.SwaggerEndpoint("/openapi/v1.json", "Aukcionų sistemos API v1");
+    options.EnablePersistAuthorization();   // įvestas žetonas išlieka perkrovus puslapį
+});
 
 app.UseHttpsRedirection();
+
+// React svetainės failai (Docker atvaizde jie nukopijuojami į wwwroot); "/" → index.html
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.UseAuthentication();   // perskaito JWT žetoną ir nustato naudotoją (User)
 app.UseAuthorization();    // patikrina [Authorize] taisykles
 
 app.MapControllers();
+
+// React Router maršrutai (pvz., /aukcionai/1/2) – visiems adresams, kurie nėra API ir ne failai, grąžinamas index.html
+app.MapFallbackToFile("{*path:nonfile:regex(^(?!api/|api$|openapi/|swagger).*$)}", "index.html");
 
 app.Run();
 

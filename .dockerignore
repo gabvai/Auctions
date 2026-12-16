@@ -1,0 +1,13 @@
+# Į Docker atvaizdą nekeliami priklausomybių, kompiliavimo ir vietiniai failai
+.git
+.vs
+**/node_modules
+**/dist
+**/bin
+**/obj
+**/*.user
+docs
+scripts
+
+# Kūrimo aplinkos JWT raktas – į viešą atvaizdą nepatenka
+AuctionApi/appsettings.Development.json
